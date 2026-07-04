@@ -840,7 +840,7 @@ export const DEFAULT_MODULES: Omit<CanvasModule, "id" | "position" | "name">[] =
       outputs: [{ name: "model_out", type: "model" }],
     },
     {
-      type: ModuleType.LinearDiscriminantAnalysis,
+      type: (ModuleType as any).LinearDiscriminantAnalysis,
       status: ModuleStatus.Pending,
       parameters: { solver: "svd", shrinkage: null },
       inputs: [],
