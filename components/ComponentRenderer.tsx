@@ -135,7 +135,7 @@ const statusDotColors = {
 };
 
 const statusIcons = {
-  [ModuleStatus.Pending]: <CogIcon className="w-4 h-4 text-gray-400" />,
+  [ModuleStatus.Pending]: <CogIcon className="w-4 h-4 text-gray-700 dark:text-gray-300" />,
   [ModuleStatus.Running]: (
     <CogIcon className="w-4 h-4 text-blue-400 animate-spin" />
   ),
@@ -725,8 +725,8 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
                       : "text-blue-500";
                   } else {
                     return theme === "light"
-                      ? "text-gray-500"
-                      : "text-gray-600";
+                      ? "text-gray-700"
+                      : "text-gray-300";
                   }
                 };
                 const buttonColor = getRunButtonColor();
@@ -794,8 +794,8 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
               }}
               className={`text-xs disabled:cursor-not-allowed ${
                 theme === "light"
-                  ? "text-gray-700 hover:text-gray-900 disabled:text-gray-400"
-                  : "text-gray-400 hover:text-white disabled:text-gray-600"
+                  ? "text-gray-900 hover:text-black disabled:text-gray-800"
+                  : "text-white hover:text-white disabled:text-gray-300"
               }`}
               disabled={module.status !== ModuleStatus.Success}
             >
@@ -804,7 +804,7 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
                 : module.status}
             </button>
             {module.status === ModuleStatus.Success && module.executionTime !== undefined && (
-              <span className={`text-[10px] mt-0.5 ${theme === 'light' ? 'text-gray-400' : 'text-gray-500'}`}>
+              <span className={`text-[10px] mt-0.5 ${theme === 'light' ? 'text-gray-700' : 'text-gray-300'}`}>
                 {module.executionTime < 1000
                   ? `${module.executionTime}ms`
                   : `${(module.executionTime / 1000).toFixed(1)}s`}
@@ -820,7 +820,7 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
           className={`mx-2 mb-2 px-2 py-1 rounded text-[10px] leading-snug border-l-2 truncate ${
             theme === 'light'
               ? 'bg-yellow-50 border-yellow-300 text-gray-600'
-              : 'bg-yellow-900/20 border-yellow-600 text-gray-400'
+              : 'bg-yellow-900/20 border-yellow-600 text-gray-200'
           }`}
           title={module.notes}
         >

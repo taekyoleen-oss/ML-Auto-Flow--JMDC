@@ -2985,22 +2985,6 @@
           "parameters": {
             "method": "StandardScaler",
             "columnSelections": {
-              "���������_����": {
-                "selected": true,
-                "type": "int64"
-              },
-              "����û���ݾ�_����": {
-                "selected": true,
-                "type": "int64"
-              },
-              "�����Ⱓ_��": {
-                "selected": true,
-                "type": "int64"
-              },
-              "�ǰ�����": {
-                "selected": true,
-                "type": "int64"
-              },
               "연간보험료_만원": {
                 "type": "int64",
                 "selected": true

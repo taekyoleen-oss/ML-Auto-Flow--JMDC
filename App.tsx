@@ -195,6 +195,15 @@ import { autoLayoutModules } from "./utils/autoLayout";
 import { copyShareLink, detectSharedPipeline } from "./utils/pipelineShare";
 import { CanvasMinimap } from "./components/CanvasMinimap";
 import { useAutoSave, loadLastWork, getLastWorkMeta, type LastWorkMeta } from "./hooks/useAutoSave";
+
+// ── BMW M: 상단 메뉴 버튼은 2색만 사용한다 ────────────────────────────────
+// 여러 색(초록/보라/남색/청록/호박…)으로 흩어져 있던 헤더 액션을 두 가지로 통일.
+//   BTN_PRIMARY — 흰 채움 + 검정 라벨 (실행 등 주요 액션 / 활성 상태)
+//   BTN_FLAT    — 투명 + 1px 헤어라인 + 흰 라벨 (그 외 모든 메뉴)
+const BTN_PRIMARY =
+  "bg-gray-900 dark:bg-white text-white dark:text-black border border-gray-900 dark:border-white hover:bg-gray-700 dark:hover:bg-gray-200";
+const BTN_FLAT =
+  "bg-transparent border border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hover:border-gray-900 dark:hover:border-white";
 // Samples와 Examples는 빌드 시점에 생성된 JSON 파일에서 직접 로드하므로 import 제거
 
 type TerminalLog = {
@@ -7404,8 +7413,8 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
         {/* 첫 번째 줄: 제목 및 모델 이름 */}
         <div className="flex items-center w-full">
           <div className="flex items-center gap-2 md:gap-4 flex-1 min-w-0">
-            <LogoIcon className="h-5 w-5 md:h-6 md:w-6 text-blue-500 dark:text-blue-400 flex-shrink-0" />
-            <h1 className="text-base md:text-xl font-bold text-blue-600 dark:text-blue-300 tracking-wide flex-shrink-0">
+            <LogoIcon className="h-5 w-5 md:h-6 md:w-6 text-gray-900 dark:text-white flex-shrink-0" />
+            <h1 className="text-base md:text-xl font-bold text-gray-900 dark:text-white tracking-machined flex-shrink-0">
               ML Auto Flow
             </h1>
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -7464,7 +7473,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
               e.stopPropagation();
               setIsSampleMenuOpen(true);
             }}
-            className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md font-semibold bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-gray-200 transition-colors flex-shrink-0"
+            className="flex items-center gap-1 px-2 py-1.5 text-xs rounded-md font-semibold bg-transparent border border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hover:border-gray-900 dark:hover:border-white transition-colors flex-shrink-0"
             title="샘플 모델 불러오기"
             type="button"
           >
@@ -7476,7 +7485,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             <button
               onClick={handleRunAll}
               disabled={!!runAllProgress}
-              className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-bold transition-colors ${runAllProgress ? 'bg-green-700 opacity-70 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500'} text-white`}
+              className={`flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-bold transition-colors ${runAllProgress ? `${BTN_PRIMARY} opacity-70 cursor-not-allowed` : BTN_PRIMARY}`}
               title="전체 모듈 실행"
             >
               <PlayIcon className="h-4 w-4" />
@@ -7485,7 +7494,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             {runAllProgress && (
               <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1 overflow-hidden">
                 <div
-                  className="bg-green-500 h-1 rounded-full transition-all duration-300"
+                  className="bg-gray-900 dark:bg-white h-1 transition-all duration-300"
                   style={{ width: runAllProgress.total > 0 ? `${(runAllProgress.current / runAllProgress.total) * 100}%` : '0%' }}
                 />
               </div>
@@ -7568,7 +7577,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           <div className="h-5 border-l border-gray-700"></div>
           <button
             onClick={handleSetFolder}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0"
+            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-transparent border border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hover:border-gray-900 dark:hover:border-white text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0"
             title="저장 폴더 설정"
           >
             <FolderOpenIcon className="h-4 w-4" />
@@ -7576,7 +7585,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           </button>
           <button
             onClick={handleLoadPipeline}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0"
+            className="flex items-center gap-2 px-3 py-1.5 text-xs bg-transparent border border-gray-400 dark:border-gray-600 text-gray-900 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hover:border-gray-900 dark:hover:border-white text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0"
             title="파이프라인 불러오기"
           >
             <FolderOpenIcon className="h-4 w-4" />
@@ -7604,7 +7613,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             <button
               onClick={handleRunAll}
               disabled={!!runAllProgress}
-              className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 ${runAllProgress ? 'bg-green-700 opacity-70 cursor-not-allowed' : 'bg-green-600 hover:bg-green-500'} text-white`}
+              className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 ${runAllProgress ? `${BTN_PRIMARY} opacity-70 cursor-not-allowed` : BTN_PRIMARY}`}
               title="전체 모듈 실행"
             >
               <PlayIcon className="h-4 w-4" />
@@ -7613,7 +7622,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             {runAllProgress && (
               <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 overflow-hidden">
                 <div
-                  className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
+                  className="bg-gray-900 dark:bg-white h-1.5 transition-all duration-300"
                   style={{ width: runAllProgress.total > 0 ? `${(runAllProgress.current / runAllProgress.total) * 100}%` : '0%' }}
                 />
               </div>
@@ -7621,7 +7630,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           </div>
           <button
             onClick={() => setShowModelComparison(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 bg-indigo-600 hover:bg-indigo-500 text-white"
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT}`}
             title="실행 완료된 모델들의 성능 지표 비교"
           >
             <span>⚖️ 모델 비교</span>
@@ -7631,10 +7640,8 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             <button
               onClick={handleGenerateModelReport}
               disabled={isGeneratingReport}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 text-white ${
-                isGeneratingReport
-                  ? "bg-cyan-700 opacity-70 cursor-not-allowed"
-                  : "bg-cyan-600 hover:bg-cyan-500"
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT} ${
+                isGeneratingReport ? "opacity-70 cursor-not-allowed" : ""
               } ${ADVANCED_BTN_DIM}`}
               title="종단 모델을 자동 연결해 모델 분석보고서를 생성합니다(고급기능)"
             >
@@ -7673,9 +7680,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
                   setIsSampleMenuOpen(true);
                 }}
                 className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors cursor-pointer ${
-                  isSampleMenuOpen
-                    ? "bg-purple-600 text-white"
-                    : "bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-gray-200"
+                  isSampleMenuOpen ? BTN_PRIMARY : BTN_FLAT
                 }`}
                 title="샘플 모델 불러오기"
                 type="button"
@@ -7696,9 +7701,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
                   setIsMyWorkMenuOpen((prev) => !prev);
                 }}
                 className={`flex items-center gap-2 px-3 py-1.5 text-xs rounded-md font-semibold transition-colors cursor-pointer ${
-                  isMyWorkMenuOpen
-                    ? "bg-purple-600 text-white"
-                    : "bg-gray-200 dark:bg-gray-700 hover:bg-gray-300 dark:hover:bg-gray-600 text-gray-900 dark:text-gray-200"
+                  isMyWorkMenuOpen ? BTN_PRIMARY : BTN_FLAT
                 }`}
                 title="내 작업"
                 type="button"
@@ -7938,9 +7941,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             <button
               onClick={() => setIsAdvancedModalOpen(true)}
               className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-bold transition-colors flex-shrink-0 ${
-                isAdvancedUnlocked
-                  ? "bg-green-600 hover:bg-green-700 text-white"
-                  : "bg-amber-500 hover:bg-amber-600 text-white"
+                isAdvancedUnlocked ? BTN_PRIMARY : BTN_FLAT
               }`}
               title={isAdvancedUnlocked ? "고급기능 해제됨 (클릭하여 관리)" : "고급기능 실행 (비밀번호 필요)"}
             >
@@ -7952,12 +7953,12 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             {runHistory.length > 0 && (
               <button
                 onClick={() => setShowRunHistory(true)}
-                className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0"
+                className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT}`}
                 title="실행 히스토리 보기"
               >
                 <span className="flex items-center justify-center text-[11px]">📋</span>
                 <span className="whitespace-nowrap">히스토리</span>
-                <span className="bg-blue-500 text-white text-[9px] rounded-full px-1 leading-tight">{runHistory.length}</span>
+                <span className="bg-gray-900 dark:bg-white text-white dark:text-black text-[9px] px-1 leading-tight">{runHistory.length}</span>
               </button>
             )}
             {isAdvancedUnlocked && (
@@ -7967,7 +7968,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
                 if (!v) setIsRightPanelVisible(false); // 코드 패널 열면 속성 패널 닫기
                 return !v;
               })}
-              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-gray-200 dark:bg-gray-600 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-900 dark:text-white rounded-md font-semibold transition-colors flex-shrink-0 ${ADVANCED_BTN_DIM}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT} ${ADVANCED_BTN_DIM}`}
               title="전체 파이프라인 코드 보기 (고급기능)"
             >
               <AdvancedLockBadge className="text-[9px] leading-none" />
@@ -7976,7 +7977,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             </button>
             <button
               onClick={() => setIsGoalModalOpen(true)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-purple-600 dark:bg-purple-600 hover:bg-purple-700 dark:hover:bg-purple-700 text-white rounded-md font-semibold transition-colors flex-shrink-0 ${ADVANCED_BTN_DIM}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT} ${ADVANCED_BTN_DIM}`}
               title="목표로부터 파이프라인 자동 생성 (고급기능)"
             >
               <AdvancedLockBadge className="text-[9px] leading-none" />
@@ -7987,7 +7988,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             </button>
             <button
               onClick={() => setIsDataModalOpen(true)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] bg-indigo-600 dark:bg-indigo-600 hover:bg-indigo-700 dark:hover:bg-indigo-700 text-white rounded-md font-semibold transition-colors flex-shrink-0 ${ADVANCED_BTN_DIM}`}
+              className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-semibold transition-colors flex-shrink-0 ${BTN_FLAT} ${ADVANCED_BTN_DIM}`}
               title="데이터로부터 파이프라인 자동 생성 (고급기능)"
             >
               <AdvancedLockBadge className="text-[9px] leading-none" />
@@ -8001,9 +8002,9 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
               disabled={isGeneratingPPTs || modules.length === 0}
               className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] rounded-md font-bold transition-colors flex-shrink-0 ${
                 isGeneratingPPTs || modules.length === 0
-                  ? "bg-gray-300 dark:bg-gray-600 cursor-not-allowed opacity-50"
-                  : "bg-blue-600 dark:bg-blue-600 hover:bg-blue-500 dark:hover:bg-blue-500"
-              } text-white ${ADVANCED_BTN_DIM}`}
+                  ? "cursor-not-allowed opacity-50"
+                  : ""
+              } ${BTN_FLAT} ${ADVANCED_BTN_DIM}`}
               title="모든 모듈 PPT 생성 (고급기능)"
             >
               <AdvancedLockBadge className="text-[9px] leading-none" />
@@ -8028,6 +8029,9 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           </div>
         </div>
       </header>
+
+      {/* M 트라이컬러 스트라이프 — 브랜드 표식(BMW M 디자인 시스템의 유일한 장식 요소) */}
+      <div className="m-stripe flex-shrink-0" aria-hidden />
 
       {/* ─── 모바일 전체 메뉴 드로어 (< md) ─── */}
       {isMobileMenuOpen && (

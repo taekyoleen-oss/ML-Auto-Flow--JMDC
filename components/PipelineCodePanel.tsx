@@ -216,11 +216,11 @@ export const PipelineCodePanel: React.FC<PipelineCodePanelProps> = ({
         >
             {/* 헤더 */}
             <div className="flex items-center justify-between p-3 border-b border-gray-300 dark:border-gray-700 flex-shrink-0">
-                <div className="flex items-center gap-2">
-                    <CodeBracketIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">전체 파이프라인 코드</h3>
+                <div className="flex items-center gap-2 min-w-0">
+                    <CodeBracketIcon className="w-5 h-5 flex-shrink-0 text-blue-600 dark:text-blue-400" />
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">전체 파이프라인 코드</h3>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-shrink-0">
                     <button
                         onClick={() => setShowTips((v) => !v)}
                         className={`p-1.5 rounded-md transition-colors text-xs font-medium ${
@@ -243,45 +243,6 @@ export const PipelineCodePanel: React.FC<PipelineCodePanelProps> = ({
                             <ClipboardIcon className="w-4 h-4 text-gray-700 dark:text-gray-300" />
                         )}
                     </button>
-                    <button
-                        onClick={handleExportNotebook}
-                        disabled={modules.length === 0 || !!codeGenError}
-                        className="flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-800/60 disabled:opacity-40 disabled:cursor-not-allowed"
-                        title="Jupyter Notebook (.ipynb)으로 내보내기"
-                    >
-                        <span>📓</span>
-                        <span>.ipynb</span>
-                    </button>
-                    <AdvancedOnly>
-                        <button
-                            onClick={() => { setShowScoring((v) => !v); setShowRetrain(false); }}
-                            className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                                showScoring
-                                    ? 'bg-teal-600 text-white hover:bg-teal-700'
-                                    : 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 hover:bg-teal-200 dark:hover:bg-teal-800/60'
-                            } ${ADVANCED_BTN_DIM}`}
-                            title="배포용 스코어링 코드(joblib + FastAPI/Flask) 내보내기 (고급기능)"
-                        >
-                            <AdvancedLockBadge className="text-[10px] leading-none" />
-                            <span>🚀</span>
-                            <span>스코어링</span>
-                        </button>
-                    </AdvancedOnly>
-                    <AdvancedOnly>
-                        <button
-                            onClick={() => { setShowRetrain((v) => !v); setShowScoring(false); }}
-                            className={`flex items-center gap-1 px-2 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                                showRetrain
-                                    ? 'bg-indigo-600 text-white hover:bg-indigo-700'
-                                    : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 dark:hover:bg-indigo-800/60'
-                            } ${ADVANCED_BTN_DIM}`}
-                            title="모델 버전 스냅샷(joblib + 버전 메타 JSON) 내보내기 — 재학습/지속학습 (고급기능)"
-                        >
-                            <AdvancedLockBadge className="text-[10px] leading-none" />
-                            <span>🗂️</span>
-                            <span>모델 버전</span>
-                        </button>
-                    </AdvancedOnly>
                     {isRunning ? (
                         <button
                             onClick={handleCancel}
@@ -305,6 +266,52 @@ export const PipelineCodePanel: React.FC<PipelineCodePanelProps> = ({
                         </button>
                     )}
                 </div>
+            </div>
+
+            {/* 내보내기 툴바 — 좁은 패널에서 버튼 글자가 세로로 깨지지 않도록 별도 줄에 배치.
+                스코어링/모델 버전은 학습 모델(TrainModel)이 있는 파이프라인에만 노출한다
+                (예: K-means 등 군집 전용 파이프라인에는 해당 없음). */}
+            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-gray-300 dark:border-gray-700 flex-shrink-0">
+                <button
+                    onClick={handleExportNotebook}
+                    disabled={modules.length === 0 || !!codeGenError}
+                    className="flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap flex-shrink-0 bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-800/60 disabled:opacity-40 disabled:cursor-not-allowed"
+                    title="Jupyter Notebook (.ipynb)으로 내보내기"
+                >
+                    📓 .ipynb
+                </button>
+                {scoringInfo.available && (
+                    <AdvancedOnly>
+                        <button
+                            onClick={() => { setShowScoring((v) => !v); setShowRetrain(false); }}
+                            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap flex-shrink-0 ${
+                                showScoring
+                                    ? 'bg-teal-600 text-white hover:bg-teal-700'
+                                    : 'bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 hover:bg-teal-200 dark:hover:bg-teal-800/60'
+                            } ${ADVANCED_BTN_DIM}`}
+                            title="배포용 스코어링 코드(joblib + FastAPI/Flask) 내보내기 (고급기능)"
+                        >
+                            <AdvancedLockBadge className="text-[10px] leading-none" />
+                            🚀 스코어링
+                        </button>
+                    </AdvancedOnly>
+                )}
+                {retrainInfo.available && (
+                    <AdvancedOnly>
+                        <button
+                            onClick={() => { setShowRetrain((v) => !v); setShowScoring(false); }}
+                            className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap flex-shrink-0 ${
+                                showRetrain
+                                    ? 'bg-indigo-600 text-white hover:bg-indigo-700'
+                                    : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-200 dark:hover:bg-indigo-800/60'
+                            } ${ADVANCED_BTN_DIM}`}
+                            title="모델 버전 스냅샷(joblib + 버전 메타 JSON) 내보내기 — 재학습/지속학습 (고급기능)"
+                        >
+                            <AdvancedLockBadge className="text-[10px] leading-none" />
+                            🗂️ 모델 버전
+                        </button>
+                    </AdvancedOnly>
+                )}
             </div>
 
             {/* 사용 안내 패널 */}
@@ -343,7 +350,7 @@ export const PipelineCodePanel: React.FC<PipelineCodePanelProps> = ({
             )}
 
             {/* 모델 버전 스냅샷 내보내기 패널 (재학습/지속학습 3-7, 고급기능) */}
-            {showRetrain ? (
+            {showRetrain && retrainInfo.available ? (
                 <AdvancedOnly>
                     <div className="flex-1 overflow-auto p-3 min-h-0 flex flex-col">
                         <div className="flex-shrink-0 mb-2">
@@ -406,7 +413,7 @@ export const PipelineCodePanel: React.FC<PipelineCodePanelProps> = ({
                         </pre>
                     </div>
                 </AdvancedOnly>
-            ) : showScoring ? (
+            ) : showScoring && scoringInfo.available ? (
                 <AdvancedOnly>
                     <div className="flex-1 overflow-auto p-3 min-h-0 flex flex-col">
                         <div className="flex-shrink-0 mb-2">

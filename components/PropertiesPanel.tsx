@@ -46,7 +46,25 @@ import { DataAnalysisRAGModal } from "./DataAnalysisRAGModal";
 import { ModuleDescriptionModal } from "./ModuleDescriptionModal";
 import { useTheme } from "../contexts/ThemeContext";
 import { cacheFileContent, listCachedFiles, getCachedFileContent } from "../utils/fileContentCache";
-import { readTextFileSmart } from "../utils/fileEncoding";
+import { readTextFileSmart, decodeTextSmart } from "../utils/fileEncoding";
+
+/**
+ * 입력 데이터에 없는 컬럼 키를 columnSelections에서 제거한다.
+ * (데이터 소스 교체·인코딩 교정 후 남은 죽은 키가 저장/내보내기까지 따라가는 것 방지)
+ * 입력 컬럼을 모를 때(연결 전)는 원본을 그대로 반환한다.
+ */
+function pruneSelections(
+  selections: any,
+  inputColumns: { name: string }[]
+): Record<string, any> {
+  const sel = (selections || {}) as Record<string, any>;
+  if (inputColumns.length === 0) return sel;
+  const names = new Set(inputColumns.map((c) => c.name));
+  const kept = Object.entries(sel).filter(([col]) => names.has(col));
+  return kept.length === Object.keys(sel).length
+    ? sel
+    : Object.fromEntries(kept);
+}
 
 /** Claude 응답에서 코드펜스(```json …``` 또는 ``` …```)를 제거하고 JSON 본문만 남긴다. */
 function stripJsonFence(text: string): string {
@@ -766,7 +784,8 @@ const renderParameters = (
               `/api/proxy-csv?url=${encodeURIComponent(url)}`
             );
             if (proxied.ok) {
-              text = await proxied.text();
+              // 인코딩 자동 감지(EUC-KR/CP949 한글 CSV 깨짐 방지) — 업로드 경로와 동일
+              text = decodeTextSmart(await proxied.arrayBuffer());
             }
           } catch {
             /* 프록시 실패 시 직접 fetch로 폴백 */
@@ -777,7 +796,7 @@ const renderParameters = (
             if (!direct.ok) {
               throw new Error(`HTTP ${direct.status} ${direct.statusText}`);
             }
-            text = await direct.text();
+            text = decodeTextSmart(await direct.arrayBuffer());
           }
           if (!text || !text.trim()) {
             throw new Error("빈 응답입니다(데이터가 없습니다).");
@@ -1006,7 +1025,10 @@ const renderParameters = (
         "category",
       ];
 
-      const currentSelections = module.parameters.columnSelections || {};
+      const currentSelections = pruneSelections(
+        module.parameters.columnSelections,
+        inputColumns
+      );
 
       // 입력 컬럼 타입을 그대로 사용 (이미 pandas dtype)
       const getPandasDtype = (colType: string): string => {
@@ -2231,7 +2253,10 @@ const renderParameters = (
       const { method, strategy, n_neighbors, metric } = module.parameters;
       const sourceData = getConnectedDataSource(module.id);
       const inputColumns = sourceData?.columns || [];
-      const currentSelections = module.parameters.columnSelections || {};
+      const currentSelections = pruneSelections(
+        module.parameters.columnSelections,
+        inputColumns
+      );
 
       // 기본값 초기화는 PropertiesPanel 컴포넌트의 useEffect에서 처리됨
 
@@ -2515,7 +2540,10 @@ const renderParameters = (
     case ModuleType.ScalingTransform: {
       const sourceData = getConnectedDataSource(module.id);
       const inputColumns = sourceData?.columns || [];
-      const currentSelections = module.parameters.columnSelections || {};
+      const currentSelections = pruneSelections(
+        module.parameters.columnSelections,
+        inputColumns
+      );
 
       // 입력 컬럼 타입을 그대로 사용 (이미 pandas dtype)
       const getPandasDtype = (colType: string): string => {

@@ -4,6 +4,7 @@
  */
 import React from "react";
 import { XMarkIcon, PlusCircleIcon, PencilIcon } from "@heroicons/react/24/outline";
+import { readTextFileSmart } from "../utils/fileEncoding";
 import {
   isSupabaseConfigured,
   createSampleModel,
@@ -191,7 +192,8 @@ const SamplesModal: React.FC<SamplesModalProps> = ({
       }
       let inputDataId: string | null = null;
       if (registerForm.inputDataFile && registerForm.inputDataName.trim()) {
-        const content = await registerForm.inputDataFile.text();
+        // 인코딩 자동 감지(EUC-KR/CP949 한글 CSV 깨짐 방지) — 업로드 경로와 동일
+        const content = await readTextFileSmart(registerForm.inputDataFile);
         const inputResult = await createSampleInputData(
           registerForm.inputDataName.trim(),
           content

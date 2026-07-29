@@ -44,6 +44,35 @@ const replacePlaceholders = (
   return code;
 };
 
+/**
+ * columnSelections에서 "현재 입력 데이터에 없는 컬럼"을 제거한 파라미터를 돌려준다.
+ * 데이터 소스를 바꾸거나 인코딩이 교정되면 예전 컬럼 키가 파라미터에 그대로 남아
+ * 내보낸 코드에 죽은(깨진) 컬럼명이 찍힌다. 상류 컬럼을 알 수 있을 때만 정리하고,
+ * 알 수 없으면(=모듈 미실행/픽스처) 원본을 그대로 반환한다 → 기존 출력 불변.
+ */
+const withPrunedColumnSelections = (
+  module: CanvasModule,
+  allModules?: CanvasModule[],
+  connections?: Connection[]
+): Record<string, any> => {
+  const params = module.parameters || {};
+  const sel = params.columnSelections;
+  if (!sel || typeof sel !== "object") return params;
+
+  const inbound = (connections || []).filter((c) => c.to.moduleId === module.id);
+  const conn = inbound.find((c) => c.to.portName === "data_in") || inbound[0];
+  const source = conn && (allModules || []).find((m) => m.id === conn.from.moduleId);
+  const cols = (source?.outputData as any)?.columns;
+  if (!Array.isArray(cols) || cols.length === 0) return params;
+
+  const names = new Set(
+    cols.map((c: any) => (typeof c === "string" ? c : c?.name))
+  );
+  const kept = Object.entries(sel).filter(([col]) => names.has(col));
+  if (kept.length === Object.keys(sel).length) return params;
+  return { ...params, columnSelections: Object.fromEntries(kept) };
+};
+
 const templates: Record<string, string> = {
   LoadData: `
 import pandas as pd
@@ -1304,7 +1333,11 @@ p_feature_columns = {feature_columns}
 if not p_feature_columns:
     feature_cols = dataframe.select_dtypes(include=['number']).columns.tolist()
 else:
-    feature_cols = list(p_feature_columns)
+    feature_cols = [c for c in p_feature_columns if c in dataframe.columns]
+    if not feature_cols:
+        # Saved feature_columns don't match any column in the current data
+        # (e.g. a stale pipeline) → fall back to numeric columns instead of failing.
+        feature_cols = dataframe.select_dtypes(include=['number']).columns.tolist()
 
 X = dataframe[feature_cols]
 
@@ -2819,7 +2852,10 @@ export const getModuleCode = (
 
   const template =
     templates[module.type] || `# Code for ${module.name} is not available.`;
-  return replacePlaceholders(template.trim(), module.parameters);
+  return replacePlaceholders(
+    template.trim(),
+    withPrunedColumnSelections(module, allModules, connections)
+  );
 };
 
 /**

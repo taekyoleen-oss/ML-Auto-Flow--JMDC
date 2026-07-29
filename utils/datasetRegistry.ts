@@ -13,6 +13,7 @@
  */
 
 import { cacheFileContent, getCachedFileContent } from "./fileContentCache";
+import { decodeTextSmart } from "./fileEncoding";
 
 /** 웹 폴백/업로드에 사용할 Supabase Storage 버킷 이름. 없으면 조용히 건너뛴다. */
 const DATASET_BUCKET = "datasets";
@@ -119,7 +120,8 @@ async function fetchFromSupabaseStorage(filename: string): Promise<string | null
       .from(DATASET_BUCKET)
       .download(filename);
     if (error || !data) return null;
-    const text = await data.text();
+    // 인코딩 자동 감지(EUC-KR/CP949 한글 CSV 깨짐 방지) — 업로드 경로와 동일
+    const text = decodeTextSmart(await data.arrayBuffer());
     return text && text.trim() ? text : null;
   } catch {
     return null;
