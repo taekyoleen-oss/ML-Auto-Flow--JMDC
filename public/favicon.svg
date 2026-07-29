@@ -1,7 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#0f172a"/>
-  <circle cx="8" cy="10" r="3" fill="#22c55e"/>
-  <circle cx="24" cy="10" r="3" fill="#3b82f6"/>
-  <circle cx="16" cy="23" r="3" fill="#a855f7"/>
-  <path d="M10.5 12 L14 20 M21.5 12 L18 20" stroke="#64748b" stroke-width="1.8" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect x="0" y="0" width="200" height="200" rx="44" fill="#1B2845"/>
+  <rect x="40" y="40" width="80" height="20" fill="#FAFAF7"/>
+  <rect x="60" y="60" width="20" height="40" fill="#FAFAF7"/>
+  <rect x="60" y="100" width="20" height="60" fill="#4A90C2"/>
+  <rect x="80" y="100" width="20" height="20" fill="#4A90C2"/>
+  <rect x="100" y="80" width="20" height="20" fill="#4A90C2"/>
+  <rect x="120" y="60" width="20" height="20" fill="#4A90C2"/>
+  <rect x="80" y="120" width="20" height="20" fill="#4A90C2"/>
+  <rect x="100" y="140" width="20" height="20" fill="#4A90C2"/>
+  <rect x="120" y="160" width="20" height="20" fill="#4A90C2"/>
 </svg>
