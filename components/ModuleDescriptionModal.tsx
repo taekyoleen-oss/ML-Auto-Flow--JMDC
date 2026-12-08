@@ -2,6 +2,7 @@ import React from "react";
 import { ModuleType } from "../types";
 import { MODULE_DESCRIPTIONS } from "../moduleDescriptions";
 import { XCircleIcon } from "./icons";
+import { useBackButtonClose } from "../hooks/useBackButtonClose";
 
 interface ModuleDescriptionModalProps {
   moduleType: ModuleType | null;
@@ -12,6 +13,7 @@ export const ModuleDescriptionModal: React.FC<ModuleDescriptionModalProps> = ({
   moduleType,
   onClose,
 }) => {
+  useBackButtonClose(!!moduleType, onClose);
   if (!moduleType) return null;
   const desc = MODULE_DESCRIPTIONS[moduleType];
 

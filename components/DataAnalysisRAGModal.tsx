@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { useBackButtonClose } from '../hooks/useBackButtonClose';
 import { 
   XMarkIcon, 
   ArrowUpIcon,
@@ -25,6 +26,7 @@ export const DataAnalysisRAGModal: React.FC<DataAnalysisRAGModalProps> = ({
   module, 
   onClose 
 }) => {
+  useBackButtonClose(true, onClose);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);

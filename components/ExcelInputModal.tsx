@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { XCircleIcon } from './icons';
+import { useBackButtonClose } from '../hooks/useBackButtonClose';
 
 interface ExcelInputModalProps {
   onClose: () => void;
@@ -13,6 +14,7 @@ export const ExcelInputModal: React.FC<ExcelInputModalProps> = ({
   onApply,
   initialData,
 }) => {
+  useBackButtonClose(true, onClose);
   const [data, setData] = useState<string[][]>(() => {
     if (initialData && initialData.length > 0) {
       return initialData;

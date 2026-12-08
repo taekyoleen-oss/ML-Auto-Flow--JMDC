@@ -151,6 +151,7 @@ import {
 } from "./components/icons";
 import { useTheme } from "./contexts/ThemeContext";
 import useHistoryState from "./hooks/useHistoryState";
+import { useBackButtonClose } from "./hooks/useBackButtonClose";
 import { DataPreviewModal } from "./components/DataPreviewModal";
 import { StatisticsPreviewModal } from "./components/StatisticsPreviewModal";
 import { SplitDataPreviewModal } from "./components/SplitDataPreviewModal";
@@ -244,7 +245,7 @@ const sigmoid = (x: number): number => {
 
 const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
-  const [modules, setModules, undo, redo, resetModules, canUndo, canRedo] =
+  const [modules, setModules, undoModules, redoModules, resetModules, canUndo, canRedo] =
     useHistoryState<CanvasModule[]>([]);
   const [connections, _setConnections] = useState<Connection[]>([]);
   const [selectedModuleIds, setSelectedModuleIds] = useState<string[]>([]);
@@ -411,6 +412,15 @@ const App: React.FC = () => {
 
   const [isDirty, setIsDirty] = useState(false);
   const [saveButtonText, setSaveButtonText] = useState("저장");
+  // 실행 취소·다시 실행도 저장된 내용과 달라지는 변경이다 → 저장 단추를 켠다.
+  const undo = useCallback(() => {
+    undoModules();
+    if (canUndo) setIsDirty(true);
+  }, [undoModules, canUndo]);
+  const redo = useCallback(() => {
+    redoModules();
+    if (canRedo) setIsDirty(true);
+  }, [redoModules, canRedo]);
   const [dfaPipelineInitialized, setDfaPipelineInitialized] = useState(false);
 
   // Canvas tabs: multiple canvases with add/rename
@@ -3722,6 +3732,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
   const updateModuleNotes = useCallback(
     (id: string, notes: string) => {
       setModules((prev) => prev.map((m) => m.id === id ? { ...m, notes } : m));
+      setIsDirty(true);
     },
     [setModules]
   );
@@ -3877,6 +3888,67 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
     setViewingJMDCCox(null);
     setViewingJMDCMatcher(null);
   };
+
+  // 휴대폰 '뒤로'는 앱을 벗어나기 전에 열려 있는 팝업부터 닫는다(나중에 연 것부터).
+  useBackButtonClose(
+    !!(
+      viewingDataForModule ||
+      viewingSplitDataForModule ||
+      viewingTrainedModel ||
+      viewingStatsModelsResult ||
+      viewingDiversionChecker ||
+      viewingEvaluateStat ||
+      viewingXoLPrice ||
+      viewingFinalXolPrice ||
+      viewingEvaluation ||
+      viewingPredictModel ||
+      viewingColumnPlot ||
+      viewingOutlierDetector ||
+      viewingHypothesisTesting ||
+      viewingNormalityChecker ||
+      viewingCorrelation ||
+      viewingTrainedClusteringModel ||
+      viewingClusteringData ||
+      viewingModelReport ||
+      viewingJMDCCohort ||
+      viewingJMDCIncidence ||
+      viewingJMDCSurvival ||
+      viewingJMDCCox ||
+      viewingJMDCMatcher
+    ),
+    handleCloseModal
+  );
+  useBackButtonClose(showModelComparison, () => setShowModelComparison(false));
+  useBackButtonClose(showRunHistory, () => setShowRunHistory(false));
+  useBackButtonClose(showShortcuts, () => setShowShortcuts(false));
+  useBackButtonClose(isApiKeyModalOpen, () => setIsApiKeyModalOpen(false));
+  useBackButtonClose(isAdvancedModalOpen, () => setIsAdvancedModalOpen(false));
+  useBackButtonClose(isGoalModalOpen, () => setIsGoalModalOpen(false));
+  useBackButtonClose(isDataModalOpen, () => setIsDataModalOpen(false));
+  useBackButtonClose(!!aiPlan, () => {
+    setAiPlan(null);
+    setAiPipelineData(null);
+  });
+  useBackButtonClose(!!errorModal, () => setErrorModal(null));
+  useBackButtonClose(saveOptions.open, () =>
+    setSaveOptions((s) => ({ ...s, open: false }))
+  );
+  useBackButtonClose(isSampleMenuOpen, () => setIsSampleMenuOpen(false));
+  useBackButtonClose(isSamplesManagementOpen, () =>
+    setIsSamplesManagementOpen(false)
+  );
+  useBackButtonClose(isMobileMenuOpen, () => setIsMobileMenuOpen(false));
+  // 좁은 화면에서는 옆 패널도 캔버스를 덮는 팝업이다.
+  const isPhone = typeof window !== "undefined" && window.innerWidth < 768;
+  useBackButtonClose(isPhone && isLeftPanelVisible, () =>
+    setIsLeftPanelVisible(false)
+  );
+  useBackButtonClose(isPhone && isRightPanelVisible, () =>
+    setIsRightPanelVisible(false)
+  );
+  useBackButtonClose(isPhone && isCodePanelVisible, () =>
+    setIsCodePanelVisible(false)
+  );
 
   // Model definition modules that should not be executed directly in Run All
   const MODEL_DEFINITION_TYPES: ModuleType[] = [
@@ -7479,7 +7551,10 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
               {isEditingProjectName ? (
                 <input
                   value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
+                  onChange={(e) => {
+                    setProjectName(e.target.value);
+                    setIsDirty(true); // 이름만 바꿔도 저장할 수 있게 한다
+                  }}
                   onBlur={() => setIsEditingProjectName(false)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === "Escape") {

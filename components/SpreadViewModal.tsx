@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { XCircleIcon } from './icons';
+import { useBackButtonClose } from '../hooks/useBackButtonClose';
 
 interface SpreadViewModalProps {
   onClose: () => void;
@@ -15,6 +16,7 @@ export const SpreadViewModal: React.FC<SpreadViewModalProps> = ({
   columns,
   title = "Spread View",
 }) => {
+  useBackButtonClose(true, onClose);
   const [selectedCells, setSelectedCells] = useState<Set<string>>(new Set());
   const [anchorCell, setAnchorCell] = useState<{ row: number; col: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; row: number; col: number } | null>(null);
