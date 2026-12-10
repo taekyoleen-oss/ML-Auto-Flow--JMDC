@@ -163,13 +163,13 @@
   },
   "PCA_Iris_Biplot.ins": {
     "inputData": "Examples_in_Load/iris.csv (붓꽃 143행, 수치 4열)",
-    "description": "표준화한 붓꽃 데이터를 K-Means(3군집)로 나누고 같은 데이터에 주성분 분석(PCA 2개)을 적용. 「PCA 학습」 결과 보기에서 PC1·PC2 가중치 막대, 군집 색으로 칠한 PC1 vs PC2 산점도, 변수 방향 화살표를 함께 확인",
+    "description": "표준화한 붓꽃 데이터를 K-Means(3군집)로 나누고 같은 데이터에 주성분 분석(PCA 2개)을 적용. 「PCA 학습」 결과 보기에서 PC1·PC2 가중치 막대와 군집 색으로 칠한 PC1 vs PC2 산점도를 함께 확인",
     "tags": [
       "차원축소",
       "PCA",
       "군집",
       "K-Means",
-      "바이플롯"
+      "산점도"
     ],
     "category": "Cluster",
     "dataFile": "Examples_in_Load/iris.csv",

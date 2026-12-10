@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { CanvasModule, TrainedClusteringModelOutput, DataPreview, Connection, ModuleType } from '../types';
 import { XCircleIcon, SparklesIcon } from './icons';
-import { ClusterScatterPlot, useCluster2DProjection, pickNumericFeatures, CLUSTER_COLORS, colorForLabel, renderBiplotArrows, BIPLOT_CAPTION } from './ClusterScatterPlot';
+import { ClusterScatterPlot, useCluster2DProjection, pickNumericFeatures, CLUSTER_COLORS, colorForLabel } from './ClusterScatterPlot';
 import { TableDownloadButton } from './TableDownloadButton';
 
 interface TrainedClusteringModelPreviewModalProps {
@@ -577,7 +577,6 @@ const PCAResults: React.FC<{
         return new Map(uniq.map((u, i) => [u, allInt ? colorForLabel(Number(u)) : CLUSTER_COLORS[i]]));
     }, [pointLabels]);
     const TEXT_LABEL_MAX = 300; // 점이 이보다 많으면 글자는 생략하고 마우스를 올렸을 때만 보인다
-    const [showArrows, setShowArrows] = useState(true);
 
     // Scree Plot 데이터
     const screePlotData = useMemo(() => {
@@ -695,11 +694,10 @@ const PCAResults: React.FC<{
         const pc1Values = transformedData.map(d => d[0] || 0);
         const pc2Values = transformedData.map(d => d[1] || 0);
 
-        // 원점(학습 데이터 평균)을 늘 포함 — 변수 방향 화살표가 원점에서 출발한다
-        const pc1Min = Math.min(...pc1Values, 0);
-        const pc1Max = Math.max(...pc1Values, 0);
-        const pc2Min = Math.min(...pc2Values, 0);
-        const pc2Max = Math.max(...pc2Values, 0);
+        const pc1Min = Math.min(...pc1Values);
+        const pc1Max = Math.max(...pc1Values);
+        const pc2Min = Math.min(...pc2Values);
+        const pc2Max = Math.max(...pc2Values);
 
         const pc1Range = pc1Max - pc1Min || 1;
         const pc2Range = pc2Max - pc2Min || 1;
@@ -712,10 +710,6 @@ const PCAResults: React.FC<{
                 <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
                     <h4 className="text-md font-semibold text-gray-700">주성분 공간 시각화 (PC1 vs PC2)</h4>
                     <div className="flex items-center gap-3 flex-wrap">
-                    <label className="text-xs text-gray-600 flex items-center gap-1">
-                        <input type="checkbox" checked={showArrows} onChange={e => setShowArrows(e.target.checked)} />
-                        변수 방향 화살표
-                    </label>
                     <label className="text-xs text-gray-600 flex items-center gap-1">
                         점 라벨
                         <select
@@ -780,10 +774,6 @@ const PCAResults: React.FC<{
                         );
                     })}
 
-                    {/* 변수 방향 화살표(biplot) */}
-                    {showArrows && renderBiplotArrows(components[0] || [], components[1] || [], featureColumns,
-                        { xMin: pc1Min, xMax: pc1Max, yMin: pc2Min, yMax: pc2Max }, scaleX, scaleY)}
-
                     {/* X축 레이블 */}
                     <text
                         x={width / 2}
@@ -825,7 +815,6 @@ const PCAResults: React.FC<{
                             : labelChoice === '' ? '' : 'K-Means 군집 번호를 표시하려면 Clustering Data(군집 할당) 결과를 이 모듈의 data_in에 연결하세요.'}
                     </p>
                 )}
-                {showArrows && <p className="text-xs text-gray-500 mt-2">{BIPLOT_CAPTION}</p>}
             </div>
         );
     };
