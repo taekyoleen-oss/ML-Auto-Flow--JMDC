@@ -56,8 +56,8 @@ ${methodsUsed.map((m) => `- ${m}`).join("\n")}
         negativeBinomialAic !== null ? negativeBinomialAic.toFixed(6) : "N/A"
       }
 ${aicComparison ? `- AIC 비교: ${aicComparison}` : ""}
-- Cameron–Trivedi test 계수: ${cameronTrivediCoef.toFixed(6)}
-- Cameron–Trivedi test p-value: ${cameronTrivediPvalue.toFixed(6)}
+- Cameron–Trivedi test α (NB2 보조회귀 계수): ${cameronTrivediCoef.toFixed(6)}
+- Cameron–Trivedi test 단측 p-value (H1: α > 0): ${cameronTrivediPvalue.toFixed(6)}
 - Cameron–Trivedi test 결론: ${cameronTrivediConclusion}
 
 ---
@@ -75,7 +75,7 @@ ${aicComparison ? `- AIC 비교: ${aicComparison}` : ""}
       }
 
 **3. Cameron–Trivedi Test 해석:**
-- Cameron–Trivedi test의 p-value가 ${cameronTrivediPvalue.toFixed(
+- Cameron–Trivedi test(α > 0 단측 검정)의 p-value가 ${cameronTrivediPvalue.toFixed(
         6
       )}인데, 이것이 의미하는 바는 무엇입니까?
 - ${cameronTrivediConclusion}라는 결론이 나온 이유를 설명해 주세요.
@@ -222,14 +222,14 @@ ${aicComparison ? `- AIC 비교: ${aicComparison}` : ""}
               <div className="space-y-2">
                 <div className="flex justify-between">
                   <span className="text-gray-600">
-                    Test 통계량 (상수항 계수):
+                    α (NB2 보조회귀 계수):
                   </span>
                   <span className="font-mono">
                     {cameronTrivediCoef.toFixed(6)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-600">p-value:</span>
+                  <span className="text-gray-600">단측 p-value (H1: α &gt; 0):</span>
                   <span
                     className={`font-mono ${
                       cameronTrivediPvalue < 0.05
@@ -312,7 +312,7 @@ ${aicComparison ? `- AIC 비교: ${aicComparison}` : ""}
                     3. Cameron–Trivedi Test 해석
                   </h5>
                   <p className="text-gray-700">
-                    Cameron–Trivedi test의 p-value가{" "}
+                    Cameron–Trivedi test(α &gt; 0 단측 검정)의 p-value가{" "}
                     <strong>{cameronTrivediPvalue.toFixed(6)}</strong>입니다.{" "}
                     {cameronTrivediPvalue < 0.05
                       ? "p-value가 0.05 미만이므로 과대산포가 통계적으로 유의하게 존재함을 의미합니다. 이는 추천된 모델 선택이 적절함을 뒷받침합니다."

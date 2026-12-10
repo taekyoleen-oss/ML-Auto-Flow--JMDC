@@ -191,7 +191,7 @@ import { ApiKeySettingsModal } from "./components/ApiKeySettingsModal";
 import { AdvancedUnlockModal } from "./components/AdvancedUnlockModal";
 import { useAdvancedFeature, ADVANCED_BTN_DIM, AdvancedLockBadge } from "./contexts/AdvancedFeatureContext";
 import { savePipeline, loadPipeline } from "./utils/fileOperations";
-import { setPyodideStatusCallback } from "./utils/pyodideRunner";
+import { setPyodideStatusCallback, loadPyodide } from "./utils/pyodideRunner";
 import { bindDatasetsToModules, contentSizeMB, EMBED_SIZE_LIMIT_MB, resolveDatasetContent, uploadDatasetToWeb } from "./utils/datasetRegistry";
 import { SaveModelOptionsModal, type LoaderDataInfo, type SaveDecisions } from "./components/SaveModelOptionsModal";
 import { classifyPythonError, validateModuleParameters, validateModuleConnections } from "./utils/pipelineValidation";
@@ -483,7 +483,8 @@ const App: React.FC = () => {
           const trainModelModule = modules.find(
             (m) =>
               m.id === removedConn.to.moduleId &&
-              m.type === ModuleType.TrainModel
+              (m.type === ModuleType.TrainModel ||
+                m.type === ModuleType.TrainClusteringModel)
           );
           if (trainModelModule && removedConn.to.portName === "model_in") {
             const modelDefinitionModuleId = removedConn.from.moduleId;
@@ -552,6 +553,15 @@ const App: React.FC = () => {
       setPyodideStatusCallback(null);
     };
   }, []);
+
+  // 캔버스에 모듈이 처음 올라오면 Python 환경을 미리 내려받는다(첫 실행 대기 단축).
+  // 실패해도 실행 시점에 다시 시도하므로 여기서는 한 번만 시도한다.
+  const pyodidePreloadedRef = useRef(false);
+  useEffect(() => {
+    if (pyodidePreloadedRef.current || modules.length === 0) return;
+    pyodidePreloadedRef.current = true;
+    loadPyodide().catch(() => {});
+  }, [modules.length]);
 
   // #5: 자동 저장 / 복원 (hooks/useAutoSave.ts)
   useAutoSave({
@@ -2474,68 +2484,6 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
     }
   }, [modules, connections, projectName, addLog]);
 
-  const handleLoadPipeline = useCallback(async () => {
-    const savedState = await loadPipeline({
-      extension: ".ins",
-      startIn: folderHandleRef.current,
-      onError: (error) => {
-        addLog("ERROR", error.message);
-      },
-    });
-
-    if (savedState) {
-      if (savedState.modules && savedState.connections) {
-        resetModules(savedState.modules);
-        _setConnections(savedState.connections);
-        if (savedState.projectName) {
-          setProjectName(savedState.projectName);
-        }
-        setSelectedModuleIds([]);
-        setIsDirty(false);
-        addLog("SUCCESS", "Pipeline loaded successfully.");
-      } else {
-        addLog("WARN", "Invalid pipeline file format.");
-      }
-    }
-  }, [resetModules, addLog]);
-
-  const handleFileDrop = useCallback(
-    (e: React.DragEvent<HTMLElement>) => {
-      const files = Array.from(e.dataTransfer.files) as File[];
-      const pipelineFile = files.find(
-        (f) => f.name.endsWith(".ins") || f.name.endsWith(".json")
-      );
-      if (!pipelineFile) return;
-
-      e.preventDefault();
-      e.stopPropagation();
-
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = JSON.parse(ev.target?.result as string);
-          if (!parsed.modules || !parsed.connections) {
-            addLog("WARN", "유효하지 않은 파이프라인 파일 형식입니다.");
-            return;
-          }
-          resetModules(parsed.modules);
-          _setConnections(parsed.connections);
-          if (parsed.projectName) setProjectName(parsed.projectName);
-          setSelectedModuleIds([]);
-          setIsDirty(false);
-          addLog(
-            "SUCCESS",
-            `파이프라인 불러오기 완료: '${pipelineFile.name}'. LoadData 모듈이 있다면 CSV 파일을 다시 선택해주세요.`
-          );
-        } catch {
-          addLog("ERROR", "파이프라인 파일 파싱 실패: 올바른 JSON 형식인지 확인하세요.");
-        }
-      };
-      reader.readAsText(pipelineFile);
-    },
-    [resetModules, addLog]
-  );
-
   // 컴포넌트 스코프 입력 데이터 해석기 — 실행 후 모달 콜백(예: OutlierDetector 편집)에서
   // 사용한다. 실행 함수 내부의 getSingleInputData는 실행 스냅샷(currentModules)에 묶여
   // 있어 여기서는 접근할 수 없으므로, 라이브 상태(modules/connections)로 단일 데이터
@@ -2886,6 +2834,34 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
       }
     },
     [resetModules, addLog, handleLoadSample]
+  );
+
+  // OPEN > 불러오기 · 끌어다 놓기도 같은 처리(loadWorkFromFileContent)를 탄다
+  // → 저장 형식·샘플 형식 파일을 어느 경로로 열어도 결과가 같다.
+  const handleLoadPipeline = useCallback(async () => {
+    const picked = await loadPipeline({
+      extension: ".ins",
+      startIn: folderHandleRef.current,
+      onError: (error) => {
+        addLog("ERROR", error.message);
+      },
+    });
+    if (picked) await loadWorkFromFileContent(picked.content, picked.name);
+  }, [addLog, loadWorkFromFileContent]);
+
+  const handleFileDrop = useCallback(
+    async (e: React.DragEvent<HTMLElement>) => {
+      const files = Array.from(e.dataTransfer.files) as File[];
+      const pipelineFile = files.find(
+        (f) => f.name.endsWith(".ins") || f.name.endsWith(".json")
+      );
+      if (!pipelineFile) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      await loadWorkFromFileContent(await pipelineFile.text(), pipelineFile.name);
+    },
+    [loadWorkFromFileContent]
   );
 
   // '마지막 작업' 복원 — 내 작업 메뉴 · OPEN>최근 · 모바일 드로어 공통.
@@ -3644,7 +3620,11 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
         // Find connected model definition module if this is TrainModel
         let modelDefinitionModuleId: string | null = null;
         const modifiedModule = updated.find((m) => m.id === id);
-        if (modifiedModule && modifiedModule.type === ModuleType.TrainModel) {
+        if (
+          modifiedModule &&
+          (modifiedModule.type === ModuleType.TrainModel ||
+            modifiedModule.type === ModuleType.TrainClusteringModel)
+        ) {
           const modelInputConnection = connections.find(
             (c) => c.to.moduleId === id && c.to.portName === "model_in"
           );
@@ -3851,13 +3831,14 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
         setViewingJMDCCox(module);
       } else if (module.outputData.type === "JMDCMatcherOutput") {
         setViewingJMDCMatcher(module);
-      } else {
-        console.log(
-          "Setting viewingDataForModule for other type:",
+      } else if (
+        ["DataPreview", "KMeansOutput", "PCAOutput"].includes(
           module.outputData.type
-        );
+        )
+      ) {
         setViewingDataForModule(module);
       }
+      // 그 밖의 형식(예: 모델 정의 출력)은 보여 줄 창이 없다 → 보이지 않는 팝업 상태를 만들지 않는다
     } else {
       console.warn("Module has no outputData:", module);
     }
@@ -4392,6 +4373,10 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           totalRowCount: (od.rows || []).length,
         } as DataPreview;
       }
+      // Clustering Data(군집 할당·PCA 변환) 출력은 표를 clusteredData에 담는다 → 풀어서 하류로 넘긴다.
+      if (sourceModule.outputData.type === "ClusteringDataOutput" && portType === "data") {
+        return sourceModule.outputData.clusteredData;
+      }
 
       console.log(
         `getSingleInputData: No matching output data type. outputData.type: ${sourceModule.outputData.type}, portType: ${portType}, fromPortName: ${fromPortName}`
@@ -4460,7 +4445,8 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
       if (
         module.type === ModuleType.Correlation ||
         module.type === ModuleType.OutlierDetector ||
-        module.type === ModuleType.NormalityChecker
+        module.type === ModuleType.NormalityChecker ||
+        module.type === ModuleType.VIFChecker
       ) {
         const srcData = getSingleInputData(module.id) as any;
         const numericCols: string[] = (srcData?.columns || [])
@@ -4483,6 +4469,10 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
                   : numericCols;
               module.parameters = { ...module.parameters, columns: picked };
             }
+          } else if (module.type === ModuleType.VIFChecker) {
+            const cur = module.parameters.feature_columns;
+            if (!Array.isArray(cur) || cur.length === 0)
+              module.parameters = { ...module.parameters, feature_columns: numericCols };
           } else {
             // NormalityChecker: 단일 변수 + 검정 방법 기본값
             const patch: Record<string, any> = {};
@@ -4555,7 +4545,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
           }
           if (!fileContent)
             throw new Error(
-              "No file content loaded. Please select a CSV file."
+              "불러올 데이터가 없습니다. 이 모듈을 열어 CSV·엑셀 파일을 선택하세요."
             );
 
           // B-2: 대용량 파일 경고
@@ -5102,14 +5092,13 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
 
           let useNodeBackend = false;
           let pyodideErrorForNode = "";
-          const totalTimeout = 180000; // 전체 타임아웃: 180초 (3분)
           const startTime = Date.now();
 
           try {
             // Pyodide 동적 import
             addLog(
               "INFO",
-              "Pyodide를 사용하여 Python으로 데이터 분할 중... (최대 3분)"
+              "Pyodide를 사용하여 Python으로 데이터 분할 중..."
             );
 
             const pyodideModule = await import("./utils/pyodideRunner");
@@ -5141,27 +5130,9 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
               120000 // Python 실행 타임아웃: 120초 (2분)
             );
 
-            // 전체 타임아웃 래퍼
-            const timeoutPromise = new Promise<{
-              trainIndices: number[];
-              testIndices: number[];
-            }>((_, reject) => {
-              const elapsed = Date.now() - startTime;
-              const remaining = totalTimeout - elapsed;
-              if (remaining <= 0) {
-                reject(new Error("전체 실행 타임아웃 (3분 초과)"));
-              } else {
-                setTimeout(
-                  () => reject(new Error("전체 실행 타임아웃 (3분 초과)")),
-                  remaining
-                );
-              }
-            });
-
-            const { trainIndices, testIndices } = await Promise.race([
-              executionPromise,
-              timeoutPromise,
-            ]);
+            // splitDataPython이 로딩·실행에 각각 제한을 둔다. 바깥에서 더 짧게 끊으면
+            // 첫 접속(패키지 다운로드) 중에 실패하므로 바깥 제한은 두지 않는다.
+            const { trainIndices, testIndices } = await executionPromise;
 
             const elapsedTime = Date.now() - startTime;
             addLog(
@@ -5363,8 +5334,11 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
                 enhancedPyodideError = `내부 오류 (이미 수정됨): ${pyodideErrorMsg}. 페이지를 새로고침하고 다시 시도해주세요.`;
               }
 
+              // 배포본에는 Express 서버가 없으므로 서버·pip 안내는 개발 환경에서만 보여 준다.
               throw new Error(
-                `데이터 분할 실패: Pyodide와 Express 서버 모두 실패했습니다.\n\nPyodide 오류: ${enhancedPyodideError}\n\nExpress 서버 오류: ${nodeErrorMsg}\n\n해결 방법:\n1. 페이지를 새로고침하고 다시 시도\n2. Express 서버 실행: "pnpm run server" 또는 "pnpm run dev:full"\n3. Python이 설치되어 있고 sklearn, pandas가 설치되어 있는지 확인: "pip install scikit-learn pandas"`
+                import.meta.env.DEV
+                  ? `데이터 분할 실패: Pyodide와 Express 서버 모두 실패했습니다.\n\nPyodide 오류: ${enhancedPyodideError}\n\nExpress 서버 오류: ${nodeErrorMsg}\n\n해결 방법:\n1. 페이지를 새로고침하고 다시 시도\n2. Express 서버 실행: "pnpm run server" 또는 "pnpm run dev:full"\n3. Python이 설치되어 있고 sklearn, pandas가 설치되어 있는지 확인: "pip install scikit-learn pandas"`
+                  : `데이터 분할 실패: 브라우저의 Python 환경에서 오류가 났습니다.\n\n오류: ${enhancedPyodideError}\n\n해결 방법: 인터넷 연결을 확인하고 페이지를 새로 고친 뒤 다시 실행하세요. 처음 실행할 때는 Python 패키지를 내려받느라 1~2분 걸릴 수 있습니다.`
               );
             }
           }
@@ -5390,6 +5364,11 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
             getSingleInputData,
             getCurrentModules,
             setModules
+          );
+        } else if (module.type === ModuleType.SweepParameters) {
+          // 앱 안에는 교차검증 탐색 실행기가 없다 → 결과 없는 '성공'으로 두지 않고 사실대로 알린다
+          throw new Error(
+            "Sweep Parameters는 앱 안에서 실행되지 않습니다. 「전체 코드」로 내보낸 Python에서 실행하세요(GridSearchCV 결과가 그대로 재현됩니다)."
           );
         } else if (module.type === ModuleType.FeatureImportance) {
           newOutputData = await executeFeatureImportance(
@@ -6657,7 +6636,11 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
       let shouldUpdateModelDefinition = false;
       let modelDefinitionNewStatus: ModuleStatus | null = null;
 
-      if (module.type === ModuleType.TrainModel) {
+      // 군집 학습(TrainClusteringModel)에 연결된 정의 모듈(KMeans·PCA)도 같은 규칙으로 표시한다
+      if (
+        module.type === ModuleType.TrainModel ||
+        module.type === ModuleType.TrainClusteringModel
+      ) {
         const modelInputConnection = connections.find(
           (c) => c.to.moduleId === moduleId && c.to.portName === "model_in"
         );
@@ -7035,18 +7018,10 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
       return;
     }
 
-    // A-2: 필수 입력 포트 연결 검증
-    const unconnectedInputs: string[] = [];
-    modules.forEach((m) => {
-      if (m.inputs.length === 0) return; // 입력 포트 없는 모듈은 건너뜀
-      m.inputs.forEach((port) => {
-        const isConnected = connections.some(
-          (c) => c.to.moduleId === m.id && c.to.portName === port.name
-        );
-        if (!isConnected) {
-          unconnectedInputs.push(`• ${m.name}: '${port.name}' 입력 포트 미연결`);
-        }
-      });
+    // A-2: 필수 입력 포트 연결 검증 — 개별 실행과 같은 기준(선택 입력 포트는 경고하지 않음)
+    const unconnectedInputs = modules.flatMap((m) => {
+      const problem = validateModuleConnections(m, connections);
+      return problem ? [`• ${m.name}: ${problem}`] : [];
     });
 
     if (unconnectedInputs.length > 0) {
@@ -8722,7 +8697,7 @@ Please analyze this dataset comprehensively and design an optimal pipeline.
               cursor: isDraggingControlPanel.current ? "grabbing" : "grab",
               pointerEvents: "auto",
             }}
-            className="bg-white/90 dark:bg-gray-900/80 backdrop-blur-md rounded-full px-3 py-1.5 flex items-center gap-3 shadow-2xl z-[100] border border-gray-300 dark:border-gray-700 select-none transition-none active:scale-95"
+            className="bg-white/90 dark:bg-gray-900/80 backdrop-blur-md rounded-full px-3 py-1.5 flex items-center gap-3 shadow-2xl z-[15] border border-gray-300 dark:border-gray-700 select-none transition-none active:scale-95"
           >
             <div className="flex items-center gap-1">
               <button

@@ -48,14 +48,25 @@ export interface LoadPipelineOptions {
   startIn?: FileSystemDirectoryHandle | null;
 }
 
+/** 고른 파일의 이름과 내용(글자). 취소·실패면 null. */
 export async function loadPipeline(
   options: LoadPipelineOptions
-): Promise<any> {
+): Promise<{ name: string; content: string } | null> {
   try {
     if (!('showOpenFilePicker' in window)) {
-      throw new Error(
-        'File System Access API is not supported in this browser.'
-      );
+      // 파일 선택 창 API가 없는 브라우저(휴대폰·Firefox·Safari): 일반 파일 입력으로 연다
+      const picked = await new Promise<File | null>((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json,.ins';
+        input.hidden = true;
+        document.body.appendChild(input); // 일부 iOS는 문서에 붙은 input에서만 change를 보낸다
+        const done = (f: File | null) => { input.remove(); resolve(f); };
+        input.onchange = () => done(input.files?.[0] ?? null);
+        input.oncancel = () => done(null);
+        input.click();
+      });
+      return picked ? { name: picked.name, content: await picked.text() } : null;
     }
 
     const [fileHandle] = await (window as any).showOpenFilePicker({
@@ -73,8 +84,7 @@ export async function loadPipeline(
     });
 
     const file = await fileHandle.getFile();
-    const content = await file.text();
-    return JSON.parse(content);
+    return { name: file.name, content: await file.text() };
   } catch (error: any) {
     if (error.name === 'AbortError') {
       // User cancelled the open dialog

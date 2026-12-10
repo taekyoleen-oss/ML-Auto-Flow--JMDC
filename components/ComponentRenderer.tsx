@@ -525,6 +525,11 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
   };
 
   const { position, status } = module;
+  // 볼 결과가 있을 때만 「결과 보기」(모델 정의 모듈은 성공해도 보여 줄 결과 창이 없다)
+  const hasResult =
+    status === ModuleStatus.Success &&
+    !!module.outputData &&
+    (module.outputData as any).type !== "ModelDefinitionOutput";
   const isRunnable =
     !noRunButtonTypes.includes(module.type) &&
     areUpstreamModulesReady(module.id, allModules, allConnections);
@@ -779,7 +784,7 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
               onTouchEnd={(e) => {
                 e.stopPropagation();
                 e.preventDefault();
-                if (module.status === ModuleStatus.Success) {
+                if (hasResult) {
                   console.log(
                     "View Details button touched for module:",
                     module.id,
@@ -797,11 +802,9 @@ export const ComponentRenderer: React.FC<ModuleNodeProps> = ({
                   ? "text-gray-900 hover:text-black disabled:text-gray-800"
                   : "text-white hover:text-white disabled:text-gray-300"
               }`}
-              disabled={module.status !== ModuleStatus.Success}
+              disabled={!hasResult}
             >
-              {module.status === ModuleStatus.Success
-                ? "결과 보기"
-                : module.status}
+              {hasResult ? "결과 보기" : module.status}
             </button>
             {module.status === ModuleStatus.Success && module.executionTime !== undefined && (
               <span className={`text-[10px] mt-0.5 ${theme === 'light' ? 'text-gray-700' : 'text-gray-300'}`}>

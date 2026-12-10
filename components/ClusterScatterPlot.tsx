@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 
 // 클러스터 색상 팔레트 (최대 12색 순환). 노이즈(-1)는 회색 고정.
-const CLUSTER_COLORS = [
+export const CLUSTER_COLORS = [
     '#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899',
     '#14b8a6', '#f97316', '#6366f1', '#84cc16', '#06b6d4', '#a855f7',
 ];
@@ -23,11 +23,64 @@ interface ClusterScatterPlotProps {
     height?: number;
 }
 
-const colorForLabel = (label: number | undefined): string => {
+export const colorForLabel = (label: number | undefined): string => {
     if (label === undefined || label === null) return CLUSTER_COLORS[0];
     if (label < 0) return NOISE_COLOR;
     return CLUSTER_COLORS[label % CLUSTER_COLORS.length];
 };
+
+/**
+ * PCA biplot 변수 방향 화살표 — 각 변수의 가중치(PC1, PC2 고유벡터 성분)를 원점(평균)에서 그린다.
+ * 모든 화살표를 같은 비율로 늘려 점수 범위(0 포함) 안에 들어오게 하므로 화살표끼리 길이·각도를 비교할 수 있다.
+ */
+export function renderBiplotArrows(
+    load1: number[],
+    load2: number[],
+    names: string[],
+    range: { xMin: number; xMax: number; yMin: number; yMax: number },
+    scaleX: (v: number) => number,
+    scaleY: (v: number) => number,
+) {
+    let k = Infinity;
+    names.forEach((_, j) => {
+        const a = load1[j] || 0, b = load2[j] || 0;
+        if (a > 0) k = Math.min(k, range.xMax / a); else if (a < 0) k = Math.min(k, range.xMin / a);
+        if (b > 0) k = Math.min(k, range.yMax / b); else if (b < 0) k = Math.min(k, range.yMin / b);
+    });
+    if (!Number.isFinite(k) || k <= 0) return null;
+    k *= 0.85;
+    const len = names.map((_, j) => Math.hypot(load1[j] || 0, load2[j] || 0));
+    // 변수가 많으면 긴 화살표 12개에만 이름을 붙인다(나머지는 마우스를 올리면 보인다)
+    const labeled = new Set(names.map((_, j) => j).sort((a, b) => len[b] - len[a]).slice(0, 12));
+    const ox = scaleX(0), oy = scaleY(0);
+    return (
+        <g>
+            <defs>
+                <marker id="biplot-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                    <path d="M0,0 L10,5 L0,10 z" fill="#dc2626" />
+                </marker>
+            </defs>
+            {names.map((name, j) => {
+                const x = scaleX((load1[j] || 0) * k), y = scaleY((load2[j] || 0) * k);
+                const right = x >= ox;
+                return (
+                    <g key={name}>
+                        <line x1={ox} y1={oy} x2={x} y2={y} stroke="#dc2626" strokeWidth={1.5} markerEnd="url(#biplot-arrow)">
+                            <title>{`${name} · PC1 가중치 ${(load1[j] || 0).toFixed(3)}, PC2 가중치 ${(load2[j] || 0).toFixed(3)}`}</title>
+                        </line>
+                        {labeled.has(j) && (
+                            <text x={x + (right ? 4 : -4)} y={y + (y < oy ? -3 : 11)} textAnchor={right ? 'start' : 'end'}
+                                fontSize="10" fontWeight="bold" fill="#991b1b">{name}</text>
+                        )}
+                    </g>
+                );
+            })}
+        </g>
+    );
+}
+
+export const BIPLOT_CAPTION =
+    '빨간 화살표: 원래 변수의 방향(가중치). 길수록 PC1·PC2 평면에서 그 변수의 영향이 크고, 같은 쪽을 가리키는 변수끼리는 양의 상관, 반대쪽은 음의 상관에 가깝습니다. 점이 화살표 쪽에 있을수록 그 변수 값이 평균보다 큽니다.';
 
 /**
  * 2D 좌표(이미 PCA 등으로 투영됨)를 클러스터 색으로 구분해 그리는 SVG 산점도.

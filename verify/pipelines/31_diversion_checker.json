@@ -1,0 +1,15 @@
+{
+  "name": "DiversionChecker + NegativeBinomial ResultModel (insurance_claims theft)",
+  "requires": ["statsmodels"],
+  "modules": [
+    { "type": "LoadData", "name": "Load", "parameters": { "source": "insurance_claims.csv" } },
+    { "type": "DiversionChecker", "name": "Diversion", "parameters": { "feature_columns": ["race","fire","age","income"], "label_column": "theft", "max_iter": 100 } },
+    { "type": "NegativeBinomialModel", "name": "NB", "parameters": { "max_iter": 100, "disp": 1.0 } },
+    { "type": "ResultModel", "name": "Result", "parameters": { "feature_columns": ["race","fire","age","income"], "label_column": "theft" } }
+  ],
+  "connections": [
+    { "fromModuleIndex": 0, "fromPort": "data_out", "toModuleIndex": 1, "toPort": "data_in" },
+    { "fromModuleIndex": 2, "fromPort": "model_out", "toModuleIndex": 3, "toPort": "model_in" },
+    { "fromModuleIndex": 0, "fromPort": "data_out", "toModuleIndex": 3, "toPort": "data_in" }
+  ]
+}

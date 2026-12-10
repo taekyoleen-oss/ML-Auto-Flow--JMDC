@@ -1,0 +1,144 @@
+{
+  "name": "kmeans-then-pca chain (iris, standardized)",
+  "modules": [
+    {
+      "type": "LoadData",
+      "name": "데이터 로드 (iris)",
+      "parameters": {
+        "source": "iris.csv"
+      }
+    },
+    {
+      "type": "ScalingTransform",
+      "name": "표준화",
+      "parameters": {
+        "method": "StandardScaler",
+        "columnSelections": {
+          "sepal_length": {
+            "selected": true
+          },
+          "sepal_width": {
+            "selected": true
+          },
+          "petal_length": {
+            "selected": true
+          },
+          "petal_width": {
+            "selected": true
+          },
+          "species": {
+            "selected": false
+          }
+        }
+      }
+    },
+    {
+      "type": "KMeans",
+      "name": "K-Means (3군집)",
+      "parameters": {
+        "n_clusters": 3,
+        "init": "k-means++",
+        "n_init": 10,
+        "max_iter": 300,
+        "random_state": 42
+      }
+    },
+    {
+      "type": "TrainClusteringModel",
+      "name": "K-Means 학습",
+      "parameters": {
+        "feature_columns": [
+          "sepal_length",
+          "sepal_width",
+          "petal_length",
+          "petal_width"
+        ]
+      }
+    },
+    {
+      "type": "ClusteringData",
+      "name": "군집 할당",
+      "parameters": {}
+    },
+    {
+      "type": "PCA",
+      "name": "PCA (주성분 2개)",
+      "parameters": {
+        "n_components": 2
+      }
+    },
+    {
+      "type": "TrainClusteringModel",
+      "name": "PCA 학습",
+      "parameters": {
+        "feature_columns": [
+          "sepal_length",
+          "sepal_width",
+          "petal_length",
+          "petal_width"
+        ]
+      }
+    },
+    {
+      "type": "ClusteringData",
+      "name": "주성분 변환",
+      "parameters": {}
+    }
+  ],
+  "connections": [
+    {
+      "fromModuleIndex": 0,
+      "fromPort": "data_out",
+      "toModuleIndex": 1,
+      "toPort": "data_in"
+    },
+    {
+      "fromModuleIndex": 2,
+      "fromPort": "model_out",
+      "toModuleIndex": 3,
+      "toPort": "model_in"
+    },
+    {
+      "fromModuleIndex": 1,
+      "fromPort": "data_out",
+      "toModuleIndex": 3,
+      "toPort": "data_in"
+    },
+    {
+      "fromModuleIndex": 3,
+      "fromPort": "trained_model_out",
+      "toModuleIndex": 4,
+      "toPort": "model_in"
+    },
+    {
+      "fromModuleIndex": 1,
+      "fromPort": "data_out",
+      "toModuleIndex": 4,
+      "toPort": "data_in"
+    },
+    {
+      "fromModuleIndex": 5,
+      "fromPort": "model_out",
+      "toModuleIndex": 6,
+      "toPort": "model_in"
+    },
+    {
+      "fromModuleIndex": 4,
+      "fromPort": "clustered_data_out",
+      "toModuleIndex": 6,
+      "toPort": "data_in"
+    },
+    {
+      "fromModuleIndex": 6,
+      "fromPort": "trained_model_out",
+      "toModuleIndex": 7,
+      "toPort": "model_in"
+    },
+    {
+      "fromModuleIndex": 4,
+      "fromPort": "clustered_data_out",
+      "toModuleIndex": 7,
+      "toPort": "data_in"
+    }
+  ]
+}

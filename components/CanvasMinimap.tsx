@@ -26,8 +26,14 @@ function statusColor(status: string): string {
 export const CanvasMinimap: React.FC<Props> = ({ modules, pan, scale, containerWidth, containerHeight, onPanTo }) => {
   const ref = useRef<SVGSVGElement>(null);
 
-  // 미니맵 위치 이동 — 기본 우하단(bottom-4 right-4)에서 드래그 핸들로 자유 이동.
+  // 미니맵 위치 이동 — 기본 좌하단(bottom-4 left-4 = 왼쪽 모듈 목록의 오른쪽 아래)에서 드래그 핸들로 자유 이동.
   const [offset, setOffset] = useState({ x: 0, y: 0 });
+  // 접기: 제목 줄만 남겨 속성 패널 등 다른 내용을 가리지 않게 한다(선택은 브라우저에 기억).
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('minimapCollapsed') === '1');
+  const toggleCollapsed = () => setCollapsed(c => {
+    localStorage.setItem('minimapCollapsed', c ? '0' : '1');
+    return !c;
+  });
   const dragRef = useRef<{ sx: number; sy: number; ox: number; oy: number } | null>(null);
   const onHandleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -90,20 +96,32 @@ export const CanvasMinimap: React.FC<Props> = ({ modules, pan, scale, containerW
 
   return (
     <div
-      className="absolute bottom-4 right-4 z-30 rounded-lg overflow-hidden shadow-lg border border-gray-600 bg-gray-900/85 backdrop-blur-sm"
-      style={{ width: MINIMAP_W, transform: `translate(${offset.x}px, ${offset.y}px)` }}
+      className="absolute bottom-4 left-4 z-10 rounded-lg overflow-hidden shadow-lg border border-gray-600 bg-gray-900/85 backdrop-blur-sm"
+      style={{ width: collapsed ? undefined : MINIMAP_W, transform: `translate(${offset.x}px, ${offset.y}px)` }}
     >
       {/* 드래그 핸들 — 잡고 끌어 미니맵을 이동. 더블클릭하면 원위치로 복귀. */}
       <div
         onMouseDown={onHandleMouseDown}
         onDoubleClick={() => setOffset({ x: 0, y: 0 })}
-        className="cursor-move select-none flex items-center gap-1 px-2 py-1 bg-gray-800/90 text-gray-300 text-[10px] font-medium border-b border-gray-700"
+        className={`cursor-move select-none flex items-center gap-1 px-2 py-1 bg-gray-800/90 text-gray-300 text-[10px] font-medium ${collapsed ? '' : 'border-b border-gray-700'}`}
         title="드래그하여 이동 · 더블클릭하면 원위치"
       >
         <span aria-hidden>⠿</span>
         <span>전체 보기</span>
+        <button
+          type="button"
+          onMouseDown={e => e.stopPropagation()}
+          onDoubleClick={e => e.stopPropagation()}
+          onClick={toggleCollapsed}
+          className="ml-auto pl-2 text-gray-300 hover:text-white normal-case tracking-normal"
+          title={collapsed ? '펼치기' : '접기 — 제목만 표시'}
+          aria-label={collapsed ? '전체 보기 펼치기' : '전체 보기 접기'}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? '▴' : '▾'}
+        </button>
       </div>
-      <svg
+      {!collapsed && <svg
         ref={ref}
         width={MINIMAP_W}
         height={MINIMAP_H}
@@ -133,7 +151,7 @@ export const CanvasMinimap: React.FC<Props> = ({ modules, pan, scale, containerW
           rx={1}
           opacity={0.9}
         />
-      </svg>
+      </svg>}
     </div>
   );
 };

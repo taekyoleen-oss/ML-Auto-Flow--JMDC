@@ -404,7 +404,7 @@ const SamplesModal: React.FC<SamplesModalProps> = ({
 
         {tab === "list" && (
           <div className="flex-1 overflow-y-auto p-6">
-            {isLoading ? (
+            {isLoading && samples.length === 0 ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-gray-400 text-lg">Loading samples...</div>
               </div>
@@ -457,10 +457,12 @@ const SamplesModal: React.FC<SamplesModalProps> = ({
                         <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">모델: </span>
                         <span className="text-gray-900 dark:text-white text-sm truncate">{sample.name}</span>
                       </div>
-                      <div>
-                        <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">입력데이터: </span>
-                        <span className="text-gray-900 dark:text-white text-sm">{sample.inputData || "N/A"}</span>
-                      </div>
+                      {sample.inputData && (
+                        <div>
+                          <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">입력데이터: </span>
+                          <span className="text-gray-900 dark:text-white text-sm">{sample.inputData}</span>
+                        </div>
+                      )}
                       {(sample as Sample).modelOrTask && (
                         <div>
                           <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">모델/태스크: </span>

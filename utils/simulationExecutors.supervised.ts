@@ -1022,9 +1022,12 @@ export async function executeTrainModel(
             throw new Error("Feature and label columns are not configured.");
           }
 
-          const ordered_feature_columns = inputData.columns
-            .map((c) => c.name)
-            .filter((name) => feature_columns.includes(name));
+          // 내보낸 Python(X = dataframe[p_feature_columns])과 같은 순서 = 고른 순서로 학습한다.
+          // 트리 계열(랜덤포레스트 등)은 열 순서가 다르면 결과가 달라진다.
+          const dataColumnNames = new Set(inputData.columns.map((c) => c.name));
+          const ordered_feature_columns: string[] = feature_columns.filter(
+            (name: string) => dataColumnNames.has(name)
+          );
 
           if (ordered_feature_columns.length === 0) {
             throw new Error("No valid feature columns found in the data.");

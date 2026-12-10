@@ -224,7 +224,7 @@ function inlineScalarParams(code: string): string {
 const MODULE_OUTPUT_VAR: Record<string, string> = {
   LoadData: 'dataframe',
   SelectData: 'selected_data',
-  DataFiltering: 'dataframe',
+  DataFiltering: 'filtered_data',
   HandleMissingValues: 'cleaned_data',
   EncodeCategorical: 'encoded_data',
   ScalingTransform: 'normalized_data',
@@ -248,8 +248,8 @@ const MODULE_OUTPUT_VAR: Record<string, string> = {
   NormalityChecker: 'dataframe',
   HypothesisTesting: 'dataframe',
   Correlation: 'dataframe',
-  Join: 'dataframe',
-  Concat: 'dataframe',
+  Join: 'joined_data',
+  Concat: 'concatenated_data',
 };
 
 /**

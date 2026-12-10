@@ -5,7 +5,8 @@
  * 별도의 백엔드 서버가 필요 없습니다.
  */
 
-let pyodide: any = null;
+let pyodide: any = null;  // 패키지 설치까지 끝난 뒤에만 채운다
+let pyodideCore: any = null;  // 본체만 받은 상태(패키지 재시도 시 재사용)
 let loadPromise: Promise<any> | null = null;  // null이면 미시작, non-null이면 진행중/완료
 let loadStartTime: number = 0;
 
@@ -43,11 +44,17 @@ function withTimeout<T = any>(
   ]);
 }
 
+// 처음 접속하면 Pyodide 본체와 numpy·scipy·pandas·scikit-learn(수십 MB)을 내려받는다.
+// 이전에는 실행 함수마다 30초로 묶어 느린 회선에서 첫 실행이 늘 실패했다.
+// 본체 90초 + 패키지 150초를 합한 값으로 바깥 제한을 둔다.
+const PYODIDE_CORE_TIMEOUT_MS = 90000;
+const PYODIDE_PACKAGES_TIMEOUT_MS = 150000;
+const PYODIDE_LOAD_TIMEOUT_MS = PYODIDE_CORE_TIMEOUT_MS + PYODIDE_PACKAGES_TIMEOUT_MS;
+
 /**
  * Pyodide를 로드합니다 (한 번만 로드)
- * 타임아웃: 30초
  */
-export async function loadPyodide(timeoutMs: number = 30000): Promise<any> {
+export async function loadPyodide(timeoutMs: number = PYODIDE_CORE_TIMEOUT_MS): Promise<any> {
   // 이미 로드 완료
   if (pyodide) {
     return pyodide;
@@ -63,12 +70,12 @@ export async function loadPyodide(timeoutMs: number = 30000): Promise<any> {
   loadPromise = (async () => {
     try {
       notifyStatus("Python 환경(Pyodide) 초기화 중...", 10);
-      const pyodideModule = await withTimeout(
+      // 여기서 pyodide를 채우면 패키지 설치 중에 들어온 호출이 sklearn 없는 환경을 받는다.
+      pyodideCore ??= await withTimeout(
         loadPyodideModule(),
         timeoutMs,
         `Pyodide 로딩 타임아웃 (${timeoutMs / 1000}초 초과)`
       );
-      pyodide = pyodideModule;
 
       notifyStatus("패키지 설치 중... (1/4) numpy", 55);
       const packageList = ["numpy", "scipy", "pandas", "scikit-learn"];
@@ -89,13 +96,14 @@ export async function loadPyodide(timeoutMs: number = 30000): Promise<any> {
       };
 
       await withTimeout(
-        pyodide.loadPackage(
+        pyodideCore.loadPackage(
           packageList,
           pkgMessageCallback
         ),
-        90000,
-        "패키지 설치 타임아웃 (90초 초과)"
+        PYODIDE_PACKAGES_TIMEOUT_MS,
+        `패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
       );
+      pyodide = pyodideCore;
 
       notifyStatus("Python 환경 준비 완료!", 100);
       loadStartTime = 0;
@@ -251,9 +259,9 @@ export async function splitDataPython(
     // Pyodide 로드 (타임아웃: 30초)
     try {
       py = await withTimeout(
-        loadPyodide(30000),
-        30000,
-        "Pyodide 로딩 타임아웃 (30초 초과)"
+        loadPyodide(),
+        PYODIDE_LOAD_TIMEOUT_MS,
+        `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
       );
     } catch (loadError: any) {
       const loadErrorMessage = loadError.message || String(loadError);
@@ -489,9 +497,9 @@ export async function fitLinearRegressionPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달 (pandas DataFrame으로 변환하기 위해 전체 데이터 전달)
@@ -863,9 +871,9 @@ export async function fitLogisticRegressionPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -1013,8 +1021,9 @@ try:
     accuracy = accuracy_score(y_train, y_pred)
     precision = precision_score(y_train, y_pred, average='weighted', zero_division=0)
     recall = recall_score(y_train, y_pred, average='weighted', zero_division=0)
-    f1 = f1_score(y_train, y_pred, average='binary', zero_division=0)
-    
+    # 'binary'는 2클래스에서만 쓸 수 있다(3클래스 이상이면 sklearn이 오류를 낸다)
+    f1 = f1_score(y_train, y_pred, average='binary' if len(np.unique(y_train)) == 2 else 'weighted', zero_division=0)
+
     # ROC AUC (이진 분류인 경우만)
     roc_auc = None
     unique_labels = np.unique(y_train)
@@ -1184,9 +1193,9 @@ export async function fitKNNPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -1425,9 +1434,9 @@ export async function fitDecisionTreePython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -1678,9 +1687,9 @@ export async function fitNeuralNetworkPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -1932,9 +1941,9 @@ export async function scoreNeuralNetworkPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -2134,9 +2143,9 @@ export async function fitSVMPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     const dataRows: any[] = [];
@@ -2348,9 +2357,9 @@ export async function fitLDAPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     const dataRows: any[] = [];
@@ -2538,9 +2547,9 @@ export async function fitNaiveBayesPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     const dataRows: any[] = [];
@@ -2746,16 +2755,16 @@ export async function fitCountRegressionStatsmodels(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // statsmodels 패키지 로드
     await withTimeout(
       py.loadPackage(["statsmodels"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_X", X);
@@ -2896,16 +2905,16 @@ export async function runStatsModel(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // statsmodels 패키지 로드
     await withTimeout(
       py.loadPackage(["statsmodels"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_X", X);
@@ -2945,6 +2954,14 @@ def fit_count_regression_statsmodels(df, distribution_type, feature_columns, lab
         elif distribution_type == 'NegativeBinomial':
             model = sm.NegativeBinomial(y, X, loglike_method='nb2')
             results = model.fit(maxiter=max_iter, disp=disp)
+            # bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+            if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+                try:
+                    alt = model.fit(method='newton', maxiter=max_iter, disp=disp)
+                    if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+                        results = alt
+                except Exception:
+                    pass
         elif distribution_type == 'QuasiPoisson':
             model = sm.GLM(y, X, family=sm.families.Poisson())
             results = model.fit(maxiter=max_iter)
@@ -3312,16 +3329,16 @@ export async function runDiversionChecker(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // statsmodels 패키지 로드
     await withTimeout(
       py.loadPackage(["statsmodels"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -3345,6 +3362,7 @@ import json
 import pandas as pd
 import numpy as np
 import statsmodels.api as sm
+from scipy import stats
 
 # fit_count_regression_statsmodels 함수 정의
 def fit_count_regression_statsmodels(df, distribution_type, feature_columns, label_column, max_iter=100, disp=1.0):
@@ -3370,6 +3388,14 @@ def fit_count_regression_statsmodels(df, distribution_type, feature_columns, lab
         elif distribution_type == 'NegativeBinomial':
             model = sm.NegativeBinomial(y, X, loglike_method='nb2')
             results = model.fit(maxiter=max_iter, disp=disp)
+            # bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+            if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+                try:
+                    alt = model.fit(method='newton', maxiter=max_iter, disp=disp)
+                    if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+                        results = alt
+                except Exception:
+                    pass
         elif distribution_type == 'QuasiPoisson':
             model = sm.GLM(y, X, family=sm.families.Poisson())
             results = model.fit(maxiter=max_iter)
@@ -3483,19 +3509,11 @@ def dispersion_checker(df, feature_columns, label_column, max_iter=100):
     y = df[label_column].copy()
     mask = ~(df[feature_columns].isnull().any(axis=1) | y.isnull())
     y = y[mask]
-    # PoissonResults에서 mu는 fittedvalues 속성을 사용
-    if hasattr(poisson_results, 'fittedvalues'):
-        mu = poisson_results.fittedvalues
-    elif hasattr(poisson_results, 'mu'):
-        mu = poisson_results.mu
-    else:
-        # 예측값을 사용
-        X = df[feature_columns].copy()
-        X = X[mask]
-        X = sm.add_constant(X, prepend=True)
-        mu = poisson_results.predict(X)
-    pearson_resid = (y - mu) / np.sqrt(mu)
-    phi = np.sum(pearson_resid**2) / (len(y) - len(feature_columns) - 1)
+    # 이산 PoissonResults의 fittedvalues는 선형예측값(log μ)이므로 평균 μ는 predict()로 구한다
+    mu = np.asarray(poisson_results.predict(), dtype=float)
+    yv = np.asarray(y, dtype=float)
+    pearson_resid = (yv - mu) / np.sqrt(mu)
+    phi = np.sum(pearson_resid**2) / (len(yv) - len(feature_columns) - 1)
     
     print(f"Dispersion φ = {phi:.6f}")
     
@@ -3521,6 +3539,8 @@ def dispersion_checker(df, feature_columns, label_column, max_iter=100):
         df, 'NegativeBinomial', feature_columns, label_column, max_iter, 1.0
     )
     nb_aic = nb_result['metrics'].get('AIC', None)
+    if nb_aic is not None and not np.isfinite(nb_aic):
+        nb_aic = None
     print(f"Negative Binomial AIC: {nb_aic:.6f}" if nb_aic else "Negative Binomial AIC: N/A")
     
     aic_comparison = None
@@ -3533,26 +3553,22 @@ def dispersion_checker(df, feature_columns, label_column, max_iter=100):
     
     # 5. Cameron–Trivedi test
     print("\\n5. Cameron–Trivedi test (최종 확인):")
-    # mu는 이미 위에서 계산됨
-    X_test = df[feature_columns].copy()
-    X_test = X_test[mask]
-    X_test = sm.add_constant(X_test, prepend=True)
-    
-    test_stat = (y - mu)**2 - y
-    ct_model = sm.OLS(test_stat, X_test)
-    ct_results = ct_model.fit()
-    
-    const_coef = ct_results.params.get('const', ct_results.params.iloc[0] if len(ct_results.params) > 0 else 0)
-    const_pvalue = ct_results.pvalues.get('const', ct_results.pvalues.iloc[0] if len(ct_results.pvalues) > 0 else 1.0)
-    
-    print(f"Cameron–Trivedi test 통계량 (상수항 계수): {const_coef:.6f}")
-    print(f"Cameron–Trivedi test p-value: {const_pvalue:.6f}")
-    
-    if const_pvalue < 0.05:
-        ct_conclusion = "과대산포가 통계적으로 유의함 (p < 0.05)"
+    # NB2 보조회귀: ((y-μ)² - y)/μ = α·μ + ε (상수항 없음), H0: α = 0 vs H1: α > 0 (과대산포)
+    aux = ((yv - mu)**2 - yv) / mu
+    ct_results = sm.OLS(aux, mu).fit()
+    ct_alpha = float(ct_results.params[0])
+    ct_stat = float(ct_results.tvalues[0])
+    ct_pvalue = float(stats.norm.sf(ct_stat))
+
+    print(f"Cameron–Trivedi test α (NB2 보조회귀 계수): {ct_alpha:.6f}")
+    print(f"Cameron–Trivedi test 검정 통계량: {ct_stat:.6f}")
+    print(f"Cameron–Trivedi test 단측 p-value: {ct_pvalue:.6f}")
+
+    if ct_pvalue < 0.05:
+        ct_conclusion = "과대산포가 통계적으로 유의함 (α > 0, 단측 p < 0.05)"
         print(f"결론: {ct_conclusion}")
     else:
-        ct_conclusion = "과대산포가 통계적으로 유의하지 않음 (p ≥ 0.05)"
+        ct_conclusion = "과대산포가 통계적으로 유의하지 않음 (단측 p ≥ 0.05)"
         print(f"결론: {ct_conclusion}")
     
     # 최종 추천
@@ -3568,8 +3584,8 @@ def dispersion_checker(df, feature_columns, label_column, max_iter=100):
         'poisson_aic': float(poisson_aic) if poisson_aic is not None else None,
         'negative_binomial_aic': float(nb_aic) if nb_aic is not None else None,
         'aic_comparison': aic_comparison,
-        'cameron_trivedi_coef': float(const_coef),
-        'cameron_trivedi_pvalue': float(const_pvalue),
+        'cameron_trivedi_coef': ct_alpha,
+        'cameron_trivedi_pvalue': ct_pvalue,
         'cameron_trivedi_conclusion': ct_conclusion,
         'methods_used': [
             '1. 포아송 모델 적합',
@@ -3584,8 +3600,8 @@ def dispersion_checker(df, feature_columns, label_column, max_iter=100):
             'recommendation': recommendation,
             'poisson_aic': float(poisson_aic) if poisson_aic is not None else None,
             'negative_binomial_aic': float(nb_aic) if nb_aic is not None else None,
-            'cameron_trivedi_coef': float(const_coef),
-            'cameron_trivedi_pvalue': float(const_pvalue),
+            'cameron_trivedi_coef': ct_alpha,
+            'cameron_trivedi_pvalue': ct_pvalue,
             'cameron_trivedi_conclusion': ct_conclusion
         }
     }
@@ -3644,9 +3660,9 @@ export async function calculateStatisticsPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -3802,9 +3818,9 @@ export async function scoreModelPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -3925,9 +3941,9 @@ export async function scoreKNNPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -4139,9 +4155,9 @@ export async function scoreDecisionTreePython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -4356,9 +4372,9 @@ export async function fitRandomForestPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     const dataRows: any[] = [];
@@ -4569,9 +4585,9 @@ export async function fitGradientBoostingPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     const dataRows: any[] = [];
@@ -4768,9 +4784,9 @@ export async function scoreRandomForestPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -4941,9 +4957,9 @@ export async function scoreGradientBoostingPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -5103,9 +5119,9 @@ export async function scoreSVMPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -5264,9 +5280,9 @@ export async function scoreLDAPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -5410,9 +5426,9 @@ export async function scoreNaiveBayesPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -5571,9 +5587,9 @@ export async function evaluateModelPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -5850,16 +5866,16 @@ export async function predictWithStatsmodel(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // statsmodels 패키지 로드
     await withTimeout(
       py.loadPackage(["statsmodels"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -6014,16 +6030,16 @@ export async function evaluateStatsPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // statsmodels 패키지 로드
     await withTimeout(
       py.loadPackage(["statsmodels", "scipy"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -6232,9 +6248,9 @@ export async function calculatePCAForScoreVisualization(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달 (다른 함수들과 동일한 방식)
@@ -6595,9 +6611,9 @@ export async function handleMissingValuesPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -6907,9 +6923,9 @@ export async function normalizeDataPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7120,9 +7136,9 @@ export async function transformDataPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7208,9 +7224,9 @@ export async function featureEngineerPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7231,8 +7247,9 @@ for op in (operations or []):
         period = float(op.get('period', 24) or 24)
         if col in df_fe.columns and period:
             ang = 2.0 * np.pi * df_fe[col].astype(float) / period
-            df_fe[f'{col}_sin'] = np.sin(ang)
-            df_fe[f'{col}_cos'] = np.cos(ang)
+            # 12자리 반올림: 내보낸 Python(codeSnippets FeatureEngineer)과 같은 식
+            df_fe[f'{col}_sin'] = np.round(np.sin(ang), 12)
+            df_fe[f'{col}_cos'] = np.round(np.cos(ang), 12)
     elif t == 'interaction':
         cols = op.get('columns', []) or []
         if len(cols) == 2 and all(c in df_fe.columns for c in cols):
@@ -7291,9 +7308,9 @@ export async function runUserScriptPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7356,9 +7373,9 @@ export async function filterDataPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7417,6 +7434,11 @@ try:
                         mask = df[column] >= value
                     elif operator == "<=":
                         mask = df[column] <= value
+                    elif operator == "quantile_above":
+                        # 내보낸 Python(codeSnippets DataFiltering)과 같은 식
+                        mask = df[column] >= df[column].quantile(float(value))
+                    elif operator == "quantile_below":
+                        mask = df[column] <= df[column].quantile(float(value))
                     elif operator == "contains":
                         mask = df[column].astype(str).str.contains(str(value), na=False, case=False)
                     elif operator == "not_contains":
@@ -7427,7 +7449,7 @@ try:
                         mask = df[column].notnull()
                     else:
                         continue
-                    
+
                     masks.append(mask)
                 except Exception as e:
                     continue
@@ -7613,9 +7635,9 @@ export async function runRecommenderPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -7776,9 +7798,9 @@ export async function joinDataPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data1", data1);
@@ -7906,9 +7928,9 @@ export async function concatDataPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data1", data1);
@@ -8018,9 +8040,9 @@ export async function encodeCategoricalPython(
 }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -8193,9 +8215,9 @@ export async function resampleDataPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -8281,9 +8303,9 @@ export async function applyTransformPython(
 ): Promise<{ rows: any[]; columns: Array<{ name: string; type: string }> }> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -8468,12 +8490,12 @@ export async function dispersionCheckerPython(
   };
 }> {
   try {
-    const py = await loadPyodide(30000);
+    const py = await loadPyodide();
 
     await withTimeout(
       py.loadPackage(["statsmodels", "pandas", "numpy"]),
-      60000,
-      "statsmodels 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `statsmodels 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // data_analysis_modules.py 파일을 로드
@@ -8619,16 +8641,16 @@ export async function generateDecisionTreePlot(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // matplotlib 패키지 설치
     await withTimeout(
       py.loadPackage(["matplotlib"]),
-      60000,
-      "matplotlib 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `matplotlib 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -8834,9 +8856,9 @@ export async function generateDecisionTreeText(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -9044,9 +9066,9 @@ export async function detectOutliers(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 필요한 패키지 설치
@@ -9344,16 +9366,16 @@ export async function createColumnPlotPython(
 ): Promise<string> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // matplotlib, scipy 패키지 로드 (seaborn은 Pyodide에서 지원하지 않음)
     await withTimeout(
       py.loadPackage(["matplotlib", "scipy"]),
-      90000,
-      "패키지 설치 타임아웃 (90초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     py.globals.set("js_data", data);
@@ -10094,8 +10116,8 @@ export async function performCorrelationAnalysis(
     // matplotlib 패키지 로드 (seaborn은 Pyodide에서 지원하지 않음)
     await withTimeout(
       py.loadPackage(["matplotlib"]),
-      90000,
-      "matplotlib 패키지 설치 타임아웃 (90초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `matplotlib 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python으로 전달
@@ -10407,8 +10429,8 @@ export async function performNormalityCheck(
     // matplotlib 패키지 로드
     await withTimeout(
       py.loadPackage(["matplotlib", "scipy", "statsmodels"]),
-      90000,
-      "matplotlib 패키지 설치 타임아웃 (90초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `matplotlib 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python으로 전달 (명시적으로 배열로 전달)
@@ -10837,8 +10859,8 @@ js_feature_columns = json.loads('${featureColumnsJson.replace(/'/g, "\\'")}')
 
 X = np.array(js_data)
 
-# PCA 모델 학습
-pca = PCA(n_components=${n_components})
+# PCA 모델 학습 (내보낸 코드와 같은 random_state — 큰 데이터에서 randomized SVD가 쓰여도 결과가 같다)
+pca = PCA(n_components=${n_components}, random_state=42)
 pca.fit(X)
 
 # 결과 준비
@@ -11126,9 +11148,9 @@ export async function fitLeeCarterModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     await withTimeout(
@@ -11211,8 +11233,8 @@ export async function fitCBDModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11277,8 +11299,8 @@ export async function fitAPCModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11343,8 +11365,8 @@ export async function fitRHModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11409,8 +11431,8 @@ export async function fitPlatModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11476,8 +11498,8 @@ export async function fitPSplineModelPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11550,9 +11572,9 @@ export async function calculateVIFPython(
     // Pyodide 로드 (타임아웃: 30초)
     try {
       py = await withTimeout(
-        loadPyodide(30000),
-        30000,
-        "Pyodide 로딩 타임아웃 (30초 초과)"
+        loadPyodide(),
+        PYODIDE_LOAD_TIMEOUT_MS,
+        `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
       );
     } catch (loadError: any) {
       const loadErrorMessage = loadError.message || String(loadError);
@@ -11695,8 +11717,8 @@ export async function compareMortalityModelsPython(
 ): Promise<any> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
       "Pyodide 로딩 타임아웃"
     );
     await withTimeout(
@@ -11757,16 +11779,16 @@ export async function generateRegressionPlotPython(
   try {
     // Pyodide 로드 (타임아웃: 30초)
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // matplotlib 패키지 설치
     await withTimeout(
       py.loadPackage(["matplotlib"]),
-      60000,
-      "matplotlib 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `matplotlib 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
     // 데이터를 Python에 전달
@@ -11917,20 +11939,20 @@ export async function generateResidualPlotPython(
 ): Promise<string> {
   try {
     const py = await withTimeout(
-      loadPyodide(30000),
-      30000,
-      "Pyodide 로딩 타임아웃 (30초 초과)"
+      loadPyodide(),
+      PYODIDE_LOAD_TIMEOUT_MS,
+      `Pyodide 로딩 타임아웃 (${PYODIDE_LOAD_TIMEOUT_MS / 1000}초 초과)`
     );
 
     await withTimeout(
       py.loadPackage(["matplotlib"]),
-      60000,
-      "matplotlib 패키지 설치 타임아웃 (60초 초과)"
+      PYODIDE_PACKAGES_TIMEOUT_MS,
+      `matplotlib 패키지 설치 타임아웃 (${PYODIDE_PACKAGES_TIMEOUT_MS / 1000}초 초과)`
     );
 
-    py.globals.set("js_data", data);
-    py.globals.set("js_label_column", labelColumn);
-    py.globals.set("js_prediction_column", predictionColumn);
+    py.globals.set("js_resid_data", data);
+    py.globals.set("js_resid_label_column", labelColumn);
+    py.globals.set("js_resid_prediction_column", predictionColumn);
 
     const code = `
 import json
@@ -11944,9 +11966,9 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 try:
-    df = pd.DataFrame(js_data.to_py())
-    label_column = str(js_label_column)
-    prediction_column = str(js_prediction_column)
+    df = pd.DataFrame(js_resid_data.to_py())
+    label_column = str(js_resid_label_column)
+    prediction_column = str(js_resid_prediction_column)
 
     if df.empty:
         raise ValueError("DataFrame is empty")
@@ -11983,10 +12005,10 @@ try:
     image_base64 = base64.b64encode(buf.read()).decode('utf-8')
     plt.close()
 
-    js_result = {'image_base64': image_base64}
+    js_resid_result = {'image_base64': image_base64}
 except Exception as e:
     error_traceback = ''.join(traceback.format_exception(type(e), e, e.__traceback__))
-    js_result = {
+    js_resid_result = {
         '__error__': True,
         'error_type': type(e).__name__,
         'error_message': str(e),
@@ -12000,7 +12022,7 @@ except Exception as e:
       "Python Residual Plot 실행 타임아웃 (60초 초과)"
     );
 
-    const resultPyObj = py.globals.get("js_result");
+    const resultPyObj = py.globals.get("js_resid_result");
     if (!resultPyObj) {
       throw new Error(
         `Python Residual Plot error: Python code returned None or undefined.`
@@ -12021,20 +12043,20 @@ except Exception as e:
       );
     }
 
-    py.globals.delete("js_data");
-    py.globals.delete("js_label_column");
-    py.globals.delete("js_prediction_column");
-    py.globals.delete("js_result");
+    py.globals.delete("js_resid_data");
+    py.globals.delete("js_resid_label_column");
+    py.globals.delete("js_resid_prediction_column");
+    py.globals.delete("js_resid_result");
 
     return result.image_base64;
   } catch (error: any) {
     try {
       const py = pyodide;
       if (py) {
-        py.globals.delete("js_data");
-        py.globals.delete("js_label_column");
-        py.globals.delete("js_prediction_column");
-        py.globals.delete("js_result");
+        py.globals.delete("js_resid_data");
+        py.globals.delete("js_resid_label_column");
+        py.globals.delete("js_resid_prediction_column");
+        py.globals.delete("js_resid_result");
       }
     } catch {}
 

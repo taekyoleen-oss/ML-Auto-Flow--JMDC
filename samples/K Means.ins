@@ -4,7 +4,7 @@
       "type": "LoadData",
       "status": "Pending",
       "parameters": {
-        "source": "your-data-source.csv"
+        "source": "iris.csv"
       },
       "inputs": [],
       "outputs": [
@@ -124,7 +124,12 @@
       "type": "TrainClusteringModel",
       "status": "Pending",
       "parameters": {
-        "feature_columns": []
+        "feature_columns": [
+          "sepal_length",
+          "sepal_width",
+          "petal_length",
+          "petal_width"
+        ]
       },
       "inputs": [
         {
@@ -218,7 +223,23 @@
       "status": "Pending",
       "parameters": {
         "method": "MinMax",
-        "columnSelections": {}
+        "columnSelections": {
+          "sepal_length": {
+            "selected": true
+          },
+          "sepal_width": {
+            "selected": true
+          },
+          "petal_length": {
+            "selected": true
+          },
+          "petal_width": {
+            "selected": true
+          },
+          "species": {
+            "selected": false
+          }
+        }
       },
       "inputs": [
         {

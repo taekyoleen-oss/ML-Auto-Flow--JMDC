@@ -1,51 +1,91 @@
 {
   "Linear_Reg in Boston.ins": {
     "inputData": "Boston House",
-    "description": "이 모델은 보스톤의 집의 위치 및 방수 등을 이용하여 가격을 예측하는 모델로써 회귀 모형인 선형회귀를 사용하여 분석",
-    "tags": ["회귀", "선형회귀", "주택가격"],
-    "modelOrTask": "선형회귀 (회귀)"
+    "description": "보스턴 주택 506행의 방 수(RM)·범죄율·하위계층 비율 등 13개 특성으로 집값(CMEDV)을 예측하는 선형회귀 예제(기술통계·상관·VIF·그래프 점검과 모델 분석보고서 포함)",
+    "tags": [
+      "회귀",
+      "선형회귀",
+      "주택가격"
+    ],
+    "modelOrTask": "선형회귀 (회귀)",
+    "category": "Regression"
   },
   "Linear Regression.ins": {
-    "inputData": "데이터 소스",
-    "description": "선형 회귀 모델을 사용한 예측 분석",
-    "tags": ["회귀", "선형회귀"],
-    "modelOrTask": "선형회귀 (회귀)"
+    "inputData": "Examples_in_Load/insurance_claims.csv (시카고 FAIR plan 47개 구역)",
+    "description": "인종 비율·화재·도난·노후 주택(1939년 이전 건축) 비율·소득으로 involact(100가구당 FAIR 플랜 신규·갱신 건수 — 일반 보험에 들지 못한 주택이 드는 보험)를 예측하는 선형회귀 예제(결측치 처리·스케일링·모델 분석보고서 포함)",
+    "tags": [
+      "회귀",
+      "선형회귀"
+    ],
+    "modelOrTask": "선형회귀 (회귀)",
+    "category": "Regression",
+    "dataFile": "Examples_in_Load/insurance_claims.csv"
   },
   "Logistic Regression.ins": {
-    "inputData": "데이터 소스",
-    "description": "로지스틱 회귀 모델을 사용한 분류 분석",
-    "tags": ["분류", "로지스틱회귀"],
-    "modelOrTask": "로지스틱회귀 (분류)"
+    "inputData": "Examples_in_Load/wholesale_customers.csv (도매 고객 440명)",
+    "description": "품목별 연간 구매액 6개로 고객 Channel(1=호텔·식당·카페, 2=소매)을 분류하는 로지스틱 회귀 예제(표준화·층화 분할 포함)",
+    "tags": [
+      "분류",
+      "로지스틱회귀"
+    ],
+    "modelOrTask": "로지스틱회귀 (분류)",
+    "category": "Classification",
+    "dataFile": "Examples_in_Load/wholesale_customers.csv"
   },
   "Decision Tree.ins": {
-    "inputData": "데이터 소스",
-    "description": "의사결정 트리를 사용한 분류 또는 회귀 분석",
-    "tags": ["분류", "회귀", "의사결정나무"],
-    "modelOrTask": "의사결정나무 (분류/회귀)"
+    "inputData": "glass0.csv (유리 시료 213행, 굴절률·성분 수치 9열, 예제에 내장)",
+    "description": "굴절률(x1)과 유리 성분 8개(x2~x9)로 유리 종류(y, 0/1)를 분류하는 의사결정나무 예제(결측치 처리·MinMax 스케일링·75% 분할 포함)",
+    "tags": [
+      "분류",
+      "의사결정나무"
+    ],
+    "modelOrTask": "의사결정나무 (분류)",
+    "category": "Classification"
   },
   "K Means.ins": {
-    "inputData": "데이터 소스",
-    "description": "K-Means 클러스터링을 사용한 비지도 학습 분석",
-    "tags": ["군집", "비지도학습", "K-Means"],
-    "modelOrTask": "K-Means (군집)"
+    "inputData": "Examples_in_Load/iris.csv (붓꽃 143행, 수치 4열)",
+    "description": "붓꽃 데이터를 분할·결측 처리·MinMax 스케일링한 뒤 K-Means(3군집)로 학습하고, 테스트 데이터에 군집을 할당하는 비지도 학습 예제",
+    "tags": [
+      "군집",
+      "비지도학습",
+      "K-Means"
+    ],
+    "modelOrTask": "K-Means (군집, n_clusters=3)",
+    "category": "Cluster",
+    "dataFile": "Examples_in_Load/iris.csv"
   },
   "KMeans-Insurance.ins": {
     "inputData": "보험 고객 데이터 (연간보험료, 누적청구금액, 유지기간, 건강지수)",
     "description": "보험 고객 데이터를 K-Means로 군집화하는 파이프라인 (상관분석·스케일링 포함)",
-    "tags": ["군집", "비지도학습", "K-Means", "보험"],
+    "tags": [
+      "군집",
+      "비지도학습",
+      "K-Means",
+      "보험"
+    ],
     "category": "Cluster",
     "modelOrTask": "K-Means (군집)"
   },
   "Stat Model.ins": {
-    "inputData": "데이터 소스",
-    "description": "통계 모델을 사용한 분석",
-    "tags": ["통계", "분석"],
-    "modelOrTask": "통계 모델"
+    "inputData": "Examples_in_Load/insurance_claims.csv (시카고 FAIR plan 47개 구역)",
+    "description": "statsmodels OLS로 involact를 설명하는 계수·p값을 보고, 인구 1,000명당 도난 건수(theft)의 과대산포(Poisson 적합성)를 점검하는 통계 모델 예제",
+    "tags": [
+      "통계",
+      "분석"
+    ],
+    "modelOrTask": "OLS 회귀 + 과대산포 점검",
+    "category": "Regression",
+    "dataFile": "Examples_in_Load/insurance_claims.csv"
   },
   "Book_Automobile_LinearRegression.ins": {
     "inputData": "verify/datasets/imports-85-hdrs.csv (UCI Automobile)",
     "description": "[Azure ML 책 Ch5] 자동차 특성으로 가격 예측 — 선형회귀. 수치형 10개 특성, train 0.75, seed 42.",
-    "tags": ["회귀", "선형회귀", "Azure ML 책", "Ch5"],
+    "tags": [
+      "회귀",
+      "선형회귀",
+      "Azure ML 책",
+      "Ch5"
+    ],
     "dataFile": "verify/datasets/imports-85-hdrs.csv",
     "expectedOutput": "R²≈0.7561, RMSE≈5129.9",
     "modelOrTask": "선형회귀 (회귀)"
@@ -53,7 +93,12 @@
   "Book_AdultIncome_DecisionTree.ins": {
     "inputData": "verify/datasets/adult.csv (UCI Adult Census Income)",
     "description": "[Azure ML 책 Ch3] 인구통계로 소득(>50K) 분류 — 의사결정나무(max_depth=8). 책의 Boosted Decision Tree 대체.",
-    "tags": ["분류", "의사결정나무", "Azure ML 책", "Ch3"],
+    "tags": [
+      "분류",
+      "의사결정나무",
+      "Azure ML 책",
+      "Ch3"
+    ],
     "dataFile": "verify/datasets/adult.csv",
     "expectedOutput": "Accuracy≈0.8322",
     "modelOrTask": "의사결정나무 (분류, max_depth=8)"
@@ -61,15 +106,26 @@
   "Book_Wholesale_KMeans.ins": {
     "inputData": "verify/datasets/wholesale_customers.csv (UCI Wholesale customers)",
     "description": "[Azure ML 책 Ch6] 도매고객 세분화 — K-Means(centroid 4). 책과 동일 군집 수.",
-    "tags": ["군집", "K-Means", "Azure ML 책", "Ch6"],
+    "tags": [
+      "군집",
+      "K-Means",
+      "Azure ML 책",
+      "Ch6"
+    ],
     "dataFile": "verify/datasets/wholesale_customers.csv",
     "expectedOutput": "4개 군집 (277 / 95 / 58 / 10)",
     "modelOrTask": "K-Means (군집, n_clusters=4)"
   },
   "Book_BikeSharing_DemandForecast.ins": {
     "inputData": "Examples_in_Load/bike_sharing_hourly.csv (UCI Bike Sharing, 시간별 17,379행)",
-    "description": "[Elston 책 / 제9부 28장] 자전거 대여 시간별 수요예측 — 랜덤 포레스트 회귀. 수치형 11개 특성(hr·temp 등), train 0.7, seed 42. 잔차진단·교차검증의 종합 사례.",
-    "tags": ["회귀", "랜덤포레스트", "수요예측", "Elston 책", "시계열"],
+    "description": "[Elston 책 사례 · 앱 책자 제9부 28장] 자전거 대여 시간별 수요예측 — 랜덤 포레스트 회귀. 수치형 11개 특성(hr·temp 등), train 0.7, seed 42. 평가 결과에서 잔차 진단까지 확인하는 사례.",
+    "tags": [
+      "회귀",
+      "랜덤포레스트",
+      "수요예측",
+      "Elston 책",
+      "시계열"
+    ],
     "dataFile": "Examples_in_Load/bike_sharing_hourly.csv",
     "expectedOutput": "R²≈0.9422, RMSE≈42.72, MAE≈25.82 (test n=5214)",
     "modelOrTask": "랜덤 포레스트 (회귀, n_estimators=40, max_depth=16)"
@@ -77,7 +133,14 @@
   "JMDC_Cohort_IncidenceSurvival.ins": {
     "inputData": "data/jmdc_synthetic/cohort_ready.csv (JMDC 합성 코호트; 모듈 기본은 synthetic 생성기 seed 43)",
     "description": "[JMDC 전용] J1 코호트 빌더→J2 아웃컴 라벨러→(J3 발생률 + J4 생존 비교) 헬스케어 코호트 데모. Index Date(만 50세) 기준, 2년 washout, 5년 아웃컴 윈도우. has_diabetes 군별 생존 비교(log-rank). Pyodide 런타임 실행 모듈로 standalone 전체코드는 설정 출력 위주(verify 픽스처 범위 외).",
-    "tags": ["JMDC", "코호트", "발생률", "생존분석", "헬스케어", "J1~J4"],
+    "tags": [
+      "JMDC",
+      "코호트",
+      "발생률",
+      "생존분석",
+      "헬스케어",
+      "J1~J4"
+    ],
     "dataFile": "data/jmdc_synthetic/cohort_ready.csv",
     "expectedOutput": "연령표준화 발생률(1000_PY) + has_diabetes 군별 KM 생존곡선·log-rank",
     "modelOrTask": "JMDC 코호트 발생률·생존 비교 (헬스케어)"
@@ -85,9 +148,31 @@
   "JMDC_Utilization_DemandForecast.ins": {
     "inputData": "Examples_in_Load/jmdc_monthly_utilization.csv (합성 일별 외래 수요, 730행; 실제 환자정보 무포함)",
     "description": "[JMDC 전용 / 제9부 28.9 이전] 자전거 수요예측의 구조를 헬스케어로 이전 — 일별 외래 방문수 예측. FeatureEngineer(요일·월 순환 인코딩) → RandomForest 회귀 → 잔차 진단. 시간축+주기성+추세+비대칭 비용(자원 부족 위험) 구조 동일. 합성 데이터(결정적, seed 42).",
-    "tags": ["JMDC", "수요예측", "회귀", "랜덤포레스트", "특징공학", "헬스케어", "Elston"],
+    "tags": [
+      "JMDC",
+      "수요예측",
+      "회귀",
+      "랜덤포레스트",
+      "특징공학",
+      "헬스케어",
+      "Elston"
+    ],
     "dataFile": "Examples_in_Load/jmdc_monthly_utilization.csv",
     "expectedOutput": "R²≈0.9676, RMSE≈43.6, MAE≈33.9 (test n=220)",
     "modelOrTask": "랜덤 포레스트 회귀 (외래 수요예측, 순환 특징공학)"
+  },
+  "PCA_Iris_Biplot.ins": {
+    "inputData": "Examples_in_Load/iris.csv (붓꽃 143행, 수치 4열)",
+    "description": "표준화한 붓꽃 데이터를 K-Means(3군집)로 나누고 같은 데이터에 주성분 분석(PCA 2개)을 적용. 「PCA 학습」 결과 보기에서 PC1·PC2 가중치 막대, 군집 색으로 칠한 PC1 vs PC2 산점도, 변수 방향 화살표를 함께 확인",
+    "tags": [
+      "차원축소",
+      "PCA",
+      "군집",
+      "K-Means",
+      "바이플롯"
+    ],
+    "category": "Cluster",
+    "dataFile": "Examples_in_Load/iris.csv",
+    "modelOrTask": "PCA (주성분 2개) + K-Means (군집 3개)"
   }
 }

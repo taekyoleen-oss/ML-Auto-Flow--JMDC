@@ -156,14 +156,14 @@ const PairplotCell: React.FC<{
   } else {
     // Off-diagonal -> Scatter plot
         const corrValue = correlation[colNameY]?.[colNameX] || 0;
-    const xData = rows
-      .map((r) => parseFloat(r[colNameX]))
-      .filter((v) => !isNaN(v));
-    const yData = rows
-      .map((r) => parseFloat(r[colNameY]))
-      .filter((v) => !isNaN(v));
-        
-        if (xData.length === 0 || yData.length === 0) {
+    // 같은 행끼리 짝지은 뒤 거른다. 따로 거르면 빈 값이 있을 때 짝이 어긋나고 NaN 점이 생긴다.
+    const pairs = rows
+      .map((r) => [parseFloat(r[colNameX]), parseFloat(r[colNameY])])
+      .filter(([x, y]) => !isNaN(x) && !isNaN(y));
+    const xData = pairs.map((p) => p[0]);
+    const yData = pairs.map((p) => p[1]);
+
+        if (xData.length === 0) {
             return (
                 <div className="w-full h-full border border-gray-300 rounded flex items-center justify-center text-xs text-gray-400">
                     No data
@@ -541,19 +541,14 @@ const calculateCorrelationMatrix = (
             } else {
                 const col1 = numericColumns[i];
                 const col2 = numericColumns[j];
-        const values1 = rows
-          .map((r) => Number(r[col1]))
-          .filter((v) => !isNaN(v));
-        const values2 = rows
-          .map((r) => Number(r[col2]))
-          .filter((v) => !isNaN(v));
-                
-                // 길이가 같은 값들만 사용
-                const minLength = Math.min(values1.length, values2.length);
-                const valid1 = values1.slice(0, minLength);
-                const valid2 = values2.slice(0, minLength);
-                
-                matrix[i][j] = calculateCorrelation(valid1, valid2);
+        // 두 열이 모두 숫자인 행만 짝지어 쓴다(pandas corr와 같음). 따로 거르면 짝이 어긋난다.
+        const pairs = rows
+          .map((r) => [parseFloat(r[col1]), parseFloat(r[col2])])
+          .filter(([a, b]) => !isNaN(a) && !isNaN(b));
+                matrix[i][j] = calculateCorrelation(
+                  pairs.map((p) => p[0]),
+                  pairs.map((p) => p[1])
+                );
             }
         }
     }
@@ -2859,7 +2854,7 @@ export const DataPreviewModal: React.FC<DataPreviewModalProps> = ({
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {sortedRows.map((row, rowIndex) => (
+                                            {sortedRows.slice(0, 1000).map((row, rowIndex) => (
                           <tr
                             key={rowIndex}
                             className="border-b border-gray-200 last:border-b-0"
@@ -2944,7 +2939,7 @@ export const DataPreviewModal: React.FC<DataPreviewModalProps> = ({
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {sortedRows.map((row, rowIndex) => (
+                                            {sortedRows.slice(0, 1000).map((row, rowIndex) => (
                               <tr
                                 key={rowIndex}
                                 className="border-b border-gray-200 last:border-b-0"

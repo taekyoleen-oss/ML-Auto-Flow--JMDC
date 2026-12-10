@@ -4,7 +4,7 @@
       "type": "LoadData",
       "status": "Pending",
       "parameters": {
-        "source": "your-data-source.csv"
+        "source": "wholesale_customers.csv"
       },
       "inputs": [],
       "outputs": [
@@ -61,8 +61,33 @@
       "type": "ScalingTransform",
       "status": "Pending",
       "parameters": {
-        "method": "MinMax",
-        "columnSelections": {}
+        "method": "StandardScaler",
+        "columnSelections": {
+          "Fresh": {
+            "selected": true
+          },
+          "Milk": {
+            "selected": true
+          },
+          "Grocery": {
+            "selected": true
+          },
+          "Frozen": {
+            "selected": true
+          },
+          "Detergents_Paper": {
+            "selected": true
+          },
+          "Delicassen": {
+            "selected": true
+          },
+          "Channel": {
+            "selected": false
+          },
+          "Region": {
+            "selected": false
+          }
+        }
       },
       "inputs": [
         {
@@ -98,8 +123,8 @@
         "train_size": 0.75,
         "random_state": 43,
         "shuffle": "True",
-        "stratify": "False",
-        "stratify_column": null
+        "stratify": "True",
+        "stratify_column": "Channel"
       },
       "inputs": [
         {
@@ -157,8 +182,15 @@
       "type": "TrainModel",
       "status": "Pending",
       "parameters": {
-        "feature_columns": [],
-        "label_column": null
+        "feature_columns": [
+          "Fresh",
+          "Milk",
+          "Grocery",
+          "Frozen",
+          "Detergents_Paper",
+          "Delicassen"
+        ],
+        "label_column": "Channel"
       },
       "inputs": [
         {
@@ -214,9 +246,9 @@
       "type": "EvaluateModel",
       "status": "Pending",
       "parameters": {
-        "label_column": null,
-        "prediction_column": null,
-        "model_type": "regression",
+        "label_column": "Channel",
+        "prediction_column": "Predict",
+        "model_type": "classification",
         "threshold": 0.5
       },
       "inputs": [

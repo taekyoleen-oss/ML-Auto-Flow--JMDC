@@ -4,7 +4,7 @@
       "type": "LoadData",
       "status": "Pending",
       "parameters": {
-        "source": "your-data-source.csv"
+        "source": "insurance_claims.csv"
       },
       "inputs": [],
       "outputs": [
@@ -87,8 +87,14 @@
       "type": "ResultModel",
       "status": "Pending",
       "parameters": {
-        "feature_columns": [],
-        "label_column": null
+        "feature_columns": [
+          "race",
+          "fire",
+          "theft",
+          "age",
+          "income"
+        ],
+        "label_column": "involact"
       },
       "inputs": [
         {
@@ -150,8 +156,13 @@
       },
       "status": "Pending",
       "parameters": {
-        "feature_columns": [],
-        "label_column": null,
+        "feature_columns": [
+          "race",
+          "fire",
+          "age",
+          "income"
+        ],
+        "label_column": "theft",
         "max_iter": 100
       },
       "inputs": [

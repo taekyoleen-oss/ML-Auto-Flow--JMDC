@@ -626,8 +626,9 @@ def feature_engineer(df: pd.DataFrame, operations):
             period = float(op.get('period', 24) or 24)
             if col in df_fe.columns and period:
                 ang = 2.0 * np.pi * df_fe[col].astype(float) / period
-                df_fe[f'{col}_sin'] = np.sin(ang)
-                df_fe[f'{col}_cos'] = np.cos(ang)
+                # 12자리 반올림: 수학적으로 같은 각(예: 1시·11시)의 값이 실행 환경마다 마지막 자리에서 달라지지 않게 한다
+                df_fe[f'{col}_sin'] = np.round(np.sin(ang), 12)
+                df_fe[f'{col}_cos'] = np.round(np.cos(ang), 12)
                 print(f"  cyclical: {col} (period={period}) -> {col}_sin, {col}_cos")
         elif t == 'interaction':
             cols = op.get('columns', []) or []
@@ -889,6 +890,14 @@ def fit_count_regression_statsmodels(df: pd.DataFrame, distribution_type: str, f
         elif distribution_type == 'NegativeBinomial':
             model = sm.NegativeBinomial(y, X, loglike_method='nb2')
             results = model.fit(maxiter=max_iter, disp=disp)
+            # bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+            if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+                try:
+                    alt = model.fit(method='newton', maxiter=max_iter, disp=disp)
+                    if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+                        results = alt
+                except Exception:
+                    pass
         elif distribution_type == 'QuasiPoisson':
             # Quasi-Poisson은 GLM을 사용하여 구현
             model = sm.GLM(y, X, family=sm.families.Poisson())
@@ -2113,9 +2122,11 @@ def dispersion_checker(df: pd.DataFrame, feature_columns: list, label_column: st
     y = df[label_column].copy()
     mask = ~(df[feature_columns].isnull().any(axis=1) | y.isnull())
     y = y[mask]
-    mu = poisson_results.mu
-    pearson_resid = (y - mu) / np.sqrt(mu)
-    phi = np.sum(pearson_resid**2) / (len(y) - len(feature_columns) - 1)
+    # 이산 PoissonResults의 fittedvalues는 선형예측값(log μ)이므로 평균 μ는 predict()로 구한다
+    mu = np.asarray(poisson_results.predict(), dtype=float)
+    yv = np.asarray(y, dtype=float)
+    pearson_resid = (yv - mu) / np.sqrt(mu)
+    phi = np.sum(pearson_resid**2) / (len(yv) - len(feature_columns) - 1)
     
     print(f"Dispersion φ = {phi:.6f}")
     
@@ -2141,6 +2152,8 @@ def dispersion_checker(df: pd.DataFrame, feature_columns: list, label_column: st
         df, 'NegativeBinomial', feature_columns, label_column, max_iter, 1.0
     )
     nb_aic = nb_result['metrics'].get('AIC', None)
+    if nb_aic is not None and not np.isfinite(nb_aic):
+        nb_aic = None
     print(f"Negative Binomial AIC: {nb_aic:.6f}" if nb_aic else "Negative Binomial AIC: N/A")
     
     aic_comparison = None
@@ -2153,28 +2166,22 @@ def dispersion_checker(df: pd.DataFrame, feature_columns: list, label_column: st
     
     # 5. Cameron–Trivedi test
     print("\n5. Cameron–Trivedi test (최종 확인):")
-    # Cameron–Trivedi test: (y - mu)^2 - y를 종속변수로 하는 회귀
-    X = df[feature_columns].copy()
-    X = X[mask]
-    X = sm.add_constant(X, prepend=True)
-    
-    # 테스트 통계량 계산
-    test_stat = (y - mu)**2 - y
-    ct_model = sm.OLS(test_stat, X)
-    ct_results = ct_model.fit()
-    
-    # 상수항의 계수와 p-value 확인
-    const_coef = ct_results.params.get('const', ct_results.params.iloc[0] if len(ct_results.params) > 0 else 0)
-    const_pvalue = ct_results.pvalues.get('const', ct_results.pvalues.iloc[0] if len(ct_results.pvalues) > 0 else 1.0)
-    
-    print(f"Cameron–Trivedi test 통계량 (상수항 계수): {const_coef:.6f}")
-    print(f"Cameron–Trivedi test p-value: {const_pvalue:.6f}")
-    
-    if const_pvalue < 0.05:
-        ct_conclusion = "과대산포가 통계적으로 유의함 (p < 0.05)"
+    # NB2 보조회귀: ((y-μ)² - y)/μ = α·μ + ε (상수항 없음), H0: α = 0 vs H1: α > 0 (과대산포)
+    aux = ((yv - mu)**2 - yv) / mu
+    ct_results = sm.OLS(aux, mu).fit()
+    ct_alpha = float(ct_results.params[0])
+    ct_stat = float(ct_results.tvalues[0])
+    ct_pvalue = float(stats.norm.sf(ct_stat))
+
+    print(f"Cameron–Trivedi test α (NB2 보조회귀 계수): {ct_alpha:.6f}")
+    print(f"Cameron–Trivedi test 검정 통계량: {ct_stat:.6f}")
+    print(f"Cameron–Trivedi test 단측 p-value: {ct_pvalue:.6f}")
+
+    if ct_pvalue < 0.05:
+        ct_conclusion = "과대산포가 통계적으로 유의함 (α > 0, 단측 p < 0.05)"
         print(f"결론: {ct_conclusion}")
     else:
-        ct_conclusion = "과대산포가 통계적으로 유의하지 않음 (p ≥ 0.05)"
+        ct_conclusion = "과대산포가 통계적으로 유의하지 않음 (단측 p ≥ 0.05)"
         print(f"결론: {ct_conclusion}")
     
     # 최종 추천
@@ -2190,8 +2197,8 @@ def dispersion_checker(df: pd.DataFrame, feature_columns: list, label_column: st
         'poisson_aic': poisson_aic,
         'negative_binomial_aic': nb_aic,
         'aic_comparison': aic_comparison,
-        'cameron_trivedi_coef': const_coef,
-        'cameron_trivedi_pvalue': const_pvalue,
+        'cameron_trivedi_coef': ct_alpha,
+        'cameron_trivedi_pvalue': ct_pvalue,
         'cameron_trivedi_conclusion': ct_conclusion,
         'methods_used': [
             '1. 포아송 모델 적합',
@@ -2206,8 +2213,8 @@ def dispersion_checker(df: pd.DataFrame, feature_columns: list, label_column: st
             'recommendation': recommendation,
             'poisson_aic': poisson_aic,
             'negative_binomial_aic': nb_aic,
-            'cameron_trivedi_coef': const_coef,
-            'cameron_trivedi_pvalue': const_pvalue,
+            'cameron_trivedi_coef': ct_alpha,
+            'cameron_trivedi_pvalue': ct_pvalue,
             'cameron_trivedi_conclusion': ct_conclusion
         }
     }

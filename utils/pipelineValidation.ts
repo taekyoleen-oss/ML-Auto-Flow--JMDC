@@ -120,8 +120,8 @@ export function validateModuleParameters(module: CanvasModule): string | null {
       break;
     }
     case 'DataFiltering': {
-      if (!p.filter_column && !p.filterColumn)
-        return '필터링할 컬럼(filter_column)을 지정해야 합니다.';
+      if (!Array.isArray(p.conditions) || p.conditions.length === 0)
+        return '필터 조건을 1개 이상 추가해주세요.';
       break;
     }
 
@@ -229,9 +229,15 @@ export function validateModuleConnections(
 
   // 선택적 입력 포트: 연결하지 않아도 실행 가능한 포트(두 번째 데이터 등).
   // 예) ScalingTransform.data_in2(테스트셋 동시 스케일링용)는 없어도 동작한다.
+  // 실행기가 둘째 입력을 null로 받아도 되는 모듈만 적는다(Join/Concat은 둘 다 필수).
   const OPTIONAL_INPUTS: Record<string, string[]> = {
+    HandleMissingValues: ['data_in2'],
+    EncodeCategorical: ['data_in2'],
     ScalingTransform: ['data_in2'],
-    TransitionData: ['data_in2'],
+    // JMDC 전용: J2의 data_in2(외부 claims_disease)는 없어도 동작한다(실행기가 선택 입력으로 처리)
+    JMDCOutcomeLabeler: ['data_in2'],
+    // JMDC 전용: J1 data_in(외부 member·claim·disease)은 없어도 동작한다(없으면 합성 데이터)
+    JMDCCohortBuilder: ['data_in'],
   };
   const optionalPorts = OPTIONAL_INPUTS[module.type as string] || [];
 

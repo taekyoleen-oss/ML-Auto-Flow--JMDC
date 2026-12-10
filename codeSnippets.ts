@@ -549,8 +549,9 @@ def feature_engineer(df: pd.DataFrame, operations):
             period = float(op.get('period', 24) or 24)
             if col in df_fe.columns and period:
                 ang = 2.0 * np.pi * df_fe[col].astype(float) / period
-                df_fe[f'{col}_sin'] = np.sin(ang)
-                df_fe[f'{col}_cos'] = np.cos(ang)
+                # 12자리 반올림: 수학적으로 같은 각(예: 1시·11시)의 값이 실행 환경마다 마지막 자리에서 달라지지 않게 한다
+                df_fe[f'{col}_sin'] = np.round(np.sin(ang), 12)
+                df_fe[f'{col}_cos'] = np.round(np.cos(ang), 12)
                 print(f"  cyclical: {col} (period={period}) -> {col}_sin, {col}_cos")
         elif t == 'interaction':
             cols = op.get('columns', []) or []
@@ -1808,6 +1809,14 @@ def run_stats_model(df: pd.DataFrame, model_type: str, feature_columns: list, la
     elif model_type == 'NegativeBinomial':
         model = sm.NegativeBinomial(y, X, loglike_method='nb2')
         results = model.fit(maxiter=max_iter, disp=disp)
+        # bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+        if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+            try:
+                alt = model.fit(method='newton', maxiter=max_iter, disp=disp)
+                if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+                    results = alt
+            except Exception:
+                pass
         print(f"\\n--- {model_type} 모델 결과 ---")
         print(results.summary())
         return results
@@ -2123,29 +2132,72 @@ p_ceded_loss_column = {ceded_loss_column}
 import pandas as pd
 import numpy as np
 import statsmodels.api as sm
+from scipy import stats
+
+def fit_count_model(df, distribution_type, feature_columns, label_column, max_iter=100):
+    X = df[feature_columns]
+    y = df[label_column]
+    mask = ~(X.isnull().any(axis=1) | y.isnull())
+    X = sm.add_constant(X[mask], prepend=True)
+    y = y[mask]
+    if distribution_type == 'Poisson':
+        return sm.Poisson(y, X).fit(maxiter=max_iter, disp=0), y
+    model = sm.NegativeBinomial(y, X, loglike_method='nb2')
+    results = model.fit(maxiter=max_iter, disp=0)
+    # bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+    if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+        try:
+            alt = model.fit(method='newton', maxiter=max_iter, disp=0)
+            if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+                results = alt
+        except Exception:
+            pass
+    return results, y
+
+def dispersion_checker(df, feature_columns, label_column, max_iter=100):
+    print("=== 과대산포 검사 (Diversion Checker) ===")
+    feature_columns = [c for c in df.columns if c in feature_columns]  # 앱과 같은 열 순서
+    # 1. 포아송 모델 적합
+    poisson_results, y = fit_count_model(df, 'Poisson', feature_columns, label_column, max_iter)
+    # 2. Dispersion φ = Σ(피어슨 잔차²) / (n - 특성 수 - 1), 평균 μ는 predict()로 구한다
+    mu = np.asarray(poisson_results.predict(), dtype=float)
+    yv = np.asarray(y, dtype=float)
+    phi = np.sum(((yv - mu) / np.sqrt(mu))**2) / (len(yv) - len(feature_columns) - 1)
+    print(f"Dispersion φ = {phi:.6f}")
+    # 3. φ 기준 모델 추천 (φ < 1.2 Poisson, 1.2 ≤ φ < 2 Quasi-Poisson, φ ≥ 2 Negative Binomial)
+    recommendation = "Poisson" if phi < 1.2 else ("QuasiPoisson" if phi < 2 else "NegativeBinomial")
+    print(f"추천 모델: {recommendation}")
+    # 4. 포아송 vs 음이항 AIC 비교 (보조 기준)
+    nb_results, _ = fit_count_model(df, 'NegativeBinomial', feature_columns, label_column, max_iter)
+    poisson_aic = float(poisson_results.aic)
+    nb_aic = float(nb_results.aic) if np.isfinite(nb_results.aic) else None
+    print(f"Poisson AIC: {poisson_aic:.6f}")
+    print(f"Negative Binomial AIC: {nb_aic:.6f}" if nb_aic is not None else "Negative Binomial AIC: N/A")
+    if nb_aic is not None:
+        better = "Negative Binomial" if nb_aic < poisson_aic else "Poisson"
+        print(f"AIC 비교: {better}이 더 낮은 AIC를 가짐 (더 나은 적합도)")
+    # 5. Cameron–Trivedi 검정(NB2): ((y-μ)² - y)/μ = α·μ + ε (상수항 없음), H0: α = 0 vs H1: α > 0
+    aux = ((yv - mu)**2 - yv) / mu
+    ct = sm.OLS(aux, mu).fit()
+    ct_alpha = float(ct.params[0])
+    ct_stat = float(ct.tvalues[0])
+    ct_pvalue = float(stats.norm.sf(ct_stat))
+    print(f"Cameron–Trivedi α = {ct_alpha:.6f}, 검정 통계량 = {ct_stat:.6f}, 단측 p-value = {ct_pvalue:.6f}")
+    if ct_pvalue < 0.05:
+        print("결론: 과대산포가 통계적으로 유의함 (α > 0, 단측 p < 0.05)")
+    else:
+        print("결론: 과대산포가 통계적으로 유의하지 않음 (단측 p ≥ 0.05)")
+    return {'phi': float(phi), 'recommendation': recommendation, 'poisson_aic': poisson_aic,
+            'negative_binomial_aic': nb_aic, 'cameron_trivedi_coef': ct_alpha,
+            'cameron_trivedi_pvalue': ct_pvalue}
 
 # Parameters from UI
 p_feature_columns = {feature_columns}
 p_label_column = {label_column}
 p_max_iter = {max_iter}
 
-# Assuming 'dataframe' is passed from a data module.
-# Extract features and label
-X = dataframe[p_feature_columns]
-y = dataframe[p_label_column]
-
-# 과대산포 검사 (Diversion Checker) 실행
-# 이 모듈은 dispersion_checker 함수를 사용하여 과대산포를 측정하고
-# 적합한 회귀 모델을 추천합니다.
-
-print("=== 과대산포 검사 (Diversion Checker) ===")
-print("이 모듈은 다음을 수행합니다:")
-print("1. 포아송 모델 적합")
-print("2. Dispersion φ 계산")
-print("3. φ 기준 모델 추천")
-print("4. 포아송 vs 음이항 AIC 비교")
-print("5. Cameron–Trivedi test")
-print("\\n실제 실행은 'Run' 버튼을 클릭하면 수행됩니다.")
+# Execution ('dataframe'은 앞 모듈의 출력이며 그대로 다음 모듈로 넘어간다)
+dispersion_result = dispersion_checker(dataframe, p_feature_columns, p_label_column, p_max_iter)
 `,
   KNN: `
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
@@ -2943,6 +2995,14 @@ model_results = results
 # (모델 정의는 Negative Binomial Model 모듈에서 제공됨, max_iter=${max_iter}, disp=${disp})
 model = sm.NegativeBinomial(y, X, loglike_method='nb2')
 results = model.fit(maxiter=${max_iter}, disp=${disp})
+# bfgs가 수렴하지 못하면(특징 척도 차이가 큰 경우 등) newton으로 다시 적합
+if not results.mle_retvals.get('converged', True) or not np.isfinite(results.llf):
+    try:
+        alt = model.fit(method='newton', maxiter=${max_iter}, disp=${disp})
+        if alt.mle_retvals.get('converged', False) and np.isfinite(alt.llf):
+            results = alt
+    except Exception:
+        pass
 
 print("\\n--- Negative Binomial 모델 결과 ---")
 print(results.summary())
